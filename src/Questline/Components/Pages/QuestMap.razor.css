@@ -1,0 +1,203 @@
+.quest-complete {
+    display: block;
+    margin-bottom: 1.5rem;
+    padding: 1rem 1.5rem;
+    border-radius: 12px;
+    background: linear-gradient(90deg, #8B5CF6, #FBBF24);
+    color: #0F0B1E;
+    font-weight: 700;
+    font-size: 1.2rem;
+    text-decoration: none;
+    animation: glow 2s ease-in-out infinite alternate;
+}
+
+.quest-header {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 1.5rem;
+    margin-bottom: 2rem;
+    padding: 1rem 1.5rem;
+    border-radius: 12px;
+    background: #1A1433;
+    border: 1px solid #2E2552;
+}
+
+.xp {
+    font-size: 1.4rem;
+    color: #FBBF24;
+}
+
+.progress {
+    position: relative;
+    flex: 1;
+    min-width: 200px;
+    height: 22px;
+    border-radius: 11px;
+    background: #2E2552;
+    overflow: hidden;
+}
+
+.progress-fill {
+    height: 100%;
+    background: linear-gradient(90deg, #8B5CF6, #22D3EE);
+    transition: width 0.8s ease-out;
+}
+
+.progress-label {
+    position: absolute;
+    inset: 0;
+    text-align: center;
+    line-height: 22px;
+    font-size: 0.8rem;
+    font-weight: 700;
+}
+
+.badges {
+    display: flex;
+    gap: 0.5rem;
+}
+
+.badge {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 44px;
+    height: 44px;
+    border-radius: 50%;
+    font-size: 1.4rem;
+    border: 2px solid #2E2552;
+    transition: filter 0.6s, opacity 0.6s, border-color 0.6s;
+}
+
+.badge.earned {
+    border-color: #FBBF24;
+    box-shadow: 0 0 10px rgba(251, 191, 36, 0.5);
+}
+
+.badge.unearned {
+    filter: grayscale(1);
+    opacity: 0.35;
+}
+
+.badge.just-earned {
+    animation: badge-pop 0.9s ease-out;
+}
+
+.level {
+    margin-bottom: 1.25rem;
+    padding: 1rem 1.25rem;
+    border-radius: 12px;
+    background: #1A1433;
+    border: 1px solid #2E2552;
+    transition: opacity 0.6s, filter 0.6s;
+}
+
+.level.completed {
+    border-color: #34D399;
+}
+
+.level.unlocked {
+    border-color: #8B5CF6;
+    box-shadow: 0 0 14px rgba(139, 92, 246, 0.35);
+}
+
+.level.locked {
+    opacity: 0.45;
+    filter: grayscale(0.8);
+}
+
+.level.just-unlocked {
+    animation: level-unlock 1.2s ease-out;
+}
+
+.level-title {
+    display: flex;
+    align-items: baseline;
+    gap: 0.75rem;
+    margin-bottom: 0.75rem;
+}
+
+.level-number {
+    color: #A78BFA;
+    font-size: 0.85rem;
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+}
+
+.level-name {
+    font-size: 1.2rem;
+    font-weight: 600;
+}
+
+.level-status {
+    margin-left: auto;
+}
+
+.missions {
+    display: grid;
+    gap: 0.5rem;
+}
+
+.mission {
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+    padding: 0.6rem 0.9rem;
+    border-radius: 8px;
+    background: #0F0B1E;
+    border: 1px solid #2E2552;
+    color: inherit;
+    text-decoration: none;
+    transition: transform 0.15s, border-color 0.15s;
+}
+
+a.mission:hover {
+    transform: translateX(4px);
+    border-color: #8B5CF6;
+}
+
+.mission.locked {
+    cursor: not-allowed;
+}
+
+.mission-title {
+    flex: 1;
+}
+
+.mission-xp {
+    color: #FBBF24;
+    font-weight: 600;
+}
+
+.mission-status {
+    min-width: 11rem;
+    text-align: right;
+    font-size: 0.85rem;
+    color: #A78BFA;
+}
+
+.mission.completed .mission-status {
+    color: #34D399;
+}
+
+.mission.pending .mission-status {
+    color: #FBBF24;
+}
+
+@keyframes level-unlock {
+    0% { transform: scale(0.96); filter: grayscale(1) brightness(0.6); box-shadow: 0 0 0 rgba(139, 92, 246, 0); }
+    50% { transform: scale(1.02); box-shadow: 0 0 40px rgba(139, 92, 246, 0.9); }
+    100% { transform: scale(1); filter: none; }
+}
+
+@keyframes badge-pop {
+    0% { transform: scale(0.3) rotate(-30deg); }
+    60% { transform: scale(1.4) rotate(10deg); }
+    100% { transform: scale(1) rotate(0); }
+}
+
+@keyframes glow {
+    from { box-shadow: 0 0 8px rgba(251, 191, 36, 0.4); }
+    to { box-shadow: 0 0 24px rgba(251, 191, 36, 0.9); }
+}

@@ -16,7 +16,7 @@ public class CurrentUserService(ProtectedSessionStorage storage, IDbContextFacto
 
     public event Action? Changed;
 
-    public Task<User?> GetAsync() => _user ??= LoadAsync();
+    public virtual Task<User?> GetAsync() => _user ??= LoadAsync();
 
     public async Task SetAsync(User user)
     {

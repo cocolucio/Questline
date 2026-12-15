@@ -1,9 +1,147 @@
 @page "/quest"
 @inherits ProgressAwareComponentBase
+@using Microsoft.EntityFrameworkCore
+@using Questline.Infrastructure
+@inject IDbContextFactory<QuestlineDbContext> DbFactory
+@inject CurrentUserService CurrentUser
+@inject QuestStateService QuestStates
 
 <PageTitle>Quest map</PageTitle>
 
 <RoleGuard Role="UserRole.Newcomer" Context="user">
-    <MudText Typo="Typo.h4" GutterBottom="true">Quest map</MudText>
-    <MudAlert Severity="Severity.Info">The quest map for @user.Name is coming soon.</MudAlert>
+    <div class="quest-map">
+        <MudText Typo="Typo.h4" GutterBottom="true">@user.Name's quest</MudText>
+        @if (_state is null)
+        {
+            <MudAlert Severity="Severity.Info">You are not enrolled in a quest yet.</MudAlert>
+        }
+        else
+        {
+            @if (_state.IsGraduated)
+            {
+                <a class="quest-complete" href="/graduation/@_state.EnrollmentId" data-testid="quest-complete">
+                    🎉 Quest complete! See your graduation card →
+                </a>
+            }
+
+            <header class="quest-header">
+                <div class="xp" data-testid="total-xp">⭐ <strong>@_state.TotalXp</strong> XP</div>
+                <div class="progress" role="progressbar" aria-valuenow="@_state.ProgressPercent" aria-valuemin="0" aria-valuemax="100">
+                    <div class="progress-fill" style="width:@(_state.ProgressPercent)%"></div>
+                    <span class="progress-label" data-testid="progress-percent">@_state.ProgressPercent%</span>
+                </div>
+                <div class="badges">
+                    @foreach (var level in _state.Levels)
+                    {
+                        <span class="badge @(level.BadgeEarned ? "earned" : "unearned") @(_justEarned.Contains(level.Level.Id) ? "just-earned" : "")"
+                              title="@(level.BadgeEarned ? level.Level.BadgeName : $"{level.Level.BadgeName} (not earned yet)")">
+                            @level.Level.BadgeIcon
+                        </span>
+                    }
+                </div>
+            </header>
+
+            @foreach (var level in _state.Levels)
+            {
+                <section class="level @LevelClass(level)" data-testid="level-@level.Level.Order">
+                    <div class="level-title">
+                        <span class="level-number">Level @level.Level.Order</span>
+                        <span class="level-name">@level.Level.Title</span>
+                        <span class="level-status">
+                            @if (level.BadgeEarned)
+                            {
+                                <span>@level.Level.BadgeIcon @level.Level.BadgeName ✔</span>
+                            }
+                            else if (!level.IsUnlocked)
+                            {
+                                <span aria-label="Locked">🔒</span>
+                            }
+                        </span>
+                    </div>
+                    <div class="missions">
+                        @foreach (var mission in level.Missions)
+                        {
+                            var content = MissionContent(mission);
+                            @if (level.IsUnlocked)
+                            {
+                                <a class="mission @StatusClass(mission.Status)" href="/missions/@mission.Mission.Id">@content</a>
+                            }
+                            else
+                            {
+                                <div class="mission locked">@content</div>
+                            }
+                        }
+                    </div>
+                </section>
+            }
+        }
+    </div>
 </RoleGuard>
+
+@code {
+    private QuestState? _state;
+    private HashSet<int> _justUnlocked = [];
+    private HashSet<int> _justEarned = [];
+    private int _latestLoad;
+
+    protected override async Task OnInitializedAsync()
+    {
+        var user = await CurrentUser.GetAsync();
+        if (user?.Role != UserRole.Newcomer) return;
+        await using var db = await DbFactory.CreateDbContextAsync();
+        var enrollmentId = await db.Enrollments.Where(e => e.NewcomerId == user.Id)
+            .OrderByDescending(e => e.StartedAt).Select(e => (int?)e.Id).FirstOrDefaultAsync();
+        if (enrollmentId is { } id) _state = await QuestStates.GetAsync(id);
+    }
+
+    protected override async Task OnProgressChangedAsync(int enrollmentId)
+    {
+        if (_state is null || enrollmentId != _state.EnrollmentId) return;
+        // Notifications can overlap; an older load finishing last must not overwrite a newer one.
+        var load = ++_latestLoad;
+        var state = await QuestStates.GetAsync(enrollmentId);
+        if (state is null || load != _latestLoad) return;
+        var previous = _state;
+        _state = state;
+        // Only levels/badges that changed since the last load get the one-off CSS animation.
+        _justUnlocked = _state.Levels.Where(l => l.IsUnlocked && !previous.Levels.Single(p => p.Level.Id == l.Level.Id).IsUnlocked)
+            .Select(l => l.Level.Id).ToHashSet();
+        _justEarned = _state.Levels.Where(l => l.BadgeEarned && !previous.Levels.Single(p => p.Level.Id == l.Level.Id).BadgeEarned)
+            .Select(l => l.Level.Id).ToHashSet();
+    }
+
+    private string LevelClass(LevelState level) =>
+        (level.BadgeEarned ? "completed" : level.IsUnlocked ? "unlocked" : "locked")
+        + (_justUnlocked.Contains(level.Level.Id) ? " just-unlocked" : "");
+
+    private static string StatusClass(MissionStatus status) => status switch
+    {
+        MissionStatus.Completed => "completed",
+        MissionStatus.PendingApproval => "pending",
+        _ => "not-started",
+    };
+
+    private static string StatusLabel(MissionStatus status) => status switch
+    {
+        MissionStatus.Completed => "✔ Completed",
+        MissionStatus.PendingApproval => "⏳ Waiting for approval",
+        _ => "Not started",
+    };
+
+    private static (string Icon, string Label) TypeIcon(ValidationType type) => type switch
+    {
+        ValidationType.Manual => (Icons.Material.Filled.HowToReg, "Approved by your buddy"),
+        ValidationType.Quiz => (Icons.Material.Filled.Quiz, "Quiz"),
+        ValidationType.AutoCommit => (Icons.Material.Filled.Commit, "Checked on GitHub: commit"),
+        _ => (Icons.Material.Filled.MergeType, "Checked on GitHub: pull request"),
+    };
+
+    private static RenderFragment MissionContent(MissionState mission) => __builder =>
+    {
+        var (icon, label) = TypeIcon(mission.Mission.ValidationType);
+        <MudIcon Icon="@icon" Title="@label" Size="Size.Small" />
+        <span class="mission-title">@mission.Mission.Title</span>
+        <span class="mission-xp">+@mission.Mission.Xp XP</span>
+        <span class="mission-status">@StatusLabel(mission.Status)</span>
+    };
+}
