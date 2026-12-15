@@ -1,0 +1,10 @@
+@page "/graduation/{EnrollmentId:int}"
+
+<PageTitle>Graduation</PageTitle>
+
+<MudText Typo="Typo.h4" GutterBottom="true">🎓 Graduation</MudText>
+<MudAlert Severity="Severity.Info">The graduation card for enrollment @EnrollmentId is coming soon.</MudAlert>
+
+@code {
+    [Parameter] public int EnrollmentId { get; set; }
+}

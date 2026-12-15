@@ -1,0 +1,9 @@
+@page "/quest"
+@inherits ProgressAwareComponentBase
+
+<PageTitle>Quest map</PageTitle>
+
+<RoleGuard Role="UserRole.Newcomer" Context="user">
+    <MudText Typo="Typo.h4" GutterBottom="true">Quest map</MudText>
+    <MudAlert Severity="Severity.Info">The quest map for @user.Name is coming soon.</MudAlert>
+</RoleGuard>

@@ -1,0 +1,8 @@
+<MudPaper Class="pa-4" Outlined="true">
+    <MudText Typo="Typo.subtitle1">Auto mission panel: coming soon.</MudText>
+</MudPaper>
+
+@code {
+    [Parameter, EditorRequired] public Mission Mission { get; set; } = default!;
+    [Parameter, EditorRequired] public Enrollment Enrollment { get; set; } = default!;
+}

@@ -1,0 +1,74 @@
+@inherits LayoutComponentBase
+@implements IDisposable
+@inject CurrentUserService CurrentUser
+@inject NavigationManager Navigation
+
+<MudThemeProvider Theme="QuestlineTheme.Theme" IsDarkMode="true" />
+<MudPopoverProvider />
+<MudDialogProvider />
+<MudSnackbarProvider />
+
+<MudLayout>
+    <MudAppBar Elevation="2">
+        <MudText Typo="Typo.h5" Class="questline-title">⚔️ Questline</MudText>
+        @if (_user is not null)
+        {
+            <MudStack Row="true" Spacing="1" Class="ml-6">
+                @switch (_user.Role)
+                {
+                    case UserRole.Newcomer:
+                        <MudButton Href="/quest" Color="Color.Inherit" StartIcon="@Icons.Material.Filled.Map">Quest map</MudButton>
+                        break;
+                    case UserRole.Buddy:
+                        <MudButton Href="/approvals" Color="Color.Inherit" StartIcon="@Icons.Material.Filled.FactCheck">Approvals</MudButton>
+                        break;
+                    case UserRole.Lead:
+                        <MudButton Href="/projects" Color="Color.Inherit" StartIcon="@Icons.Material.Filled.AccountTree">Projects</MudButton>
+                        break;
+                }
+            </MudStack>
+        }
+        <MudSpacer />
+        @if (_user is not null)
+        {
+            <MudChip T="string" Color="Color.Secondary" Variant="Variant.Outlined">@_user.Role</MudChip>
+            <MudText Class="mx-2" data-testid="current-user">@_user.Name</MudText>
+            <MudButton Variant="Variant.Outlined" Color="Color.Inherit" Size="Size.Small" OnClick="SwitchAsync">Switch</MudButton>
+        }
+    </MudAppBar>
+    <MudMainContent>
+        <MudContainer MaxWidth="MaxWidth.Large" Class="py-6">
+            @Body
+        </MudContainer>
+    </MudMainContent>
+</MudLayout>
+
+<div id="blazor-error-ui" data-nosnippet>
+    An unhandled error has occurred.
+    <a href="." class="reload">Reload</a>
+    <span class="dismiss">🗙</span>
+</div>
+
+@code {
+    private User? _user;
+
+    protected override async Task OnInitializedAsync()
+    {
+        CurrentUser.Changed += OnUserChanged;
+        _user = await CurrentUser.GetAsync();
+    }
+
+    private async void OnUserChanged()
+    {
+        _user = await CurrentUser.GetAsync();
+        await InvokeAsync(StateHasChanged);
+    }
+
+    private async Task SwitchAsync()
+    {
+        await CurrentUser.ClearAsync();
+        Navigation.NavigateTo("/");
+    }
+
+    public void Dispose() => CurrentUser.Changed -= OnUserChanged;
+}

@@ -1,0 +1,69 @@
+@page "/"
+@using Microsoft.EntityFrameworkCore
+@using Questline.Infrastructure
+@inject IDbContextFactory<QuestlineDbContext> DbFactory
+@inject CurrentUserService CurrentUser
+@inject NavigationManager Navigation
+
+<PageTitle>Questline</PageTitle>
+
+<MudText Typo="Typo.h3" Align="Align.Center" GutterBottom="true">Choose your adventurer</MudText>
+
+@if (_role is null)
+{
+    <MudText Align="Align.Center" Class="mb-6">Who are you today?</MudText>
+    <MudGrid Justify="Justify.Center">
+        @foreach (var role in Enum.GetValues<UserRole>())
+        {
+            <MudItem xs="12" sm="4">
+                <MudPaper Class="pa-6 cursor-pointer" Elevation="4" Style="text-align:center" @onclick="() => _role = role">
+                    <MudText Typo="Typo.h2">@RoleIcon(role)</MudText>
+                    <MudText Typo="Typo.h5">@role</MudText>
+                </MudPaper>
+            </MudItem>
+        }
+    </MudGrid>
+}
+else
+{
+    <MudButton StartIcon="@Icons.Material.Filled.ArrowBack" OnClick="() => _role = null" Class="mb-4">Choose another role</MudButton>
+    <MudGrid>
+        @foreach (var user in _users.Where(u => u.Role == _role))
+        {
+            <MudItem xs="12" sm="6" md="4">
+                <MudPaper Class="pa-4 cursor-pointer" Elevation="4" @onclick="() => ChooseAsync(user)">
+                    <MudText Typo="Typo.h6">@RoleIcon(user.Role) @user.Name</MudText>
+                </MudPaper>
+            </MudItem>
+        }
+    </MudGrid>
+}
+
+@code {
+    private UserRole? _role;
+    private List<User> _users = [];
+
+    protected override async Task OnInitializedAsync()
+    {
+        await using var db = await DbFactory.CreateDbContextAsync();
+        _users = await db.Users.OrderBy(u => u.Name).ToListAsync();
+    }
+
+    private async Task ChooseAsync(User user)
+    {
+        await CurrentUser.SetAsync(user);
+        Navigation.NavigateTo(user.Role switch
+        {
+            UserRole.Newcomer => "/quest",
+            UserRole.Buddy => "/approvals",
+            _ => "/projects",
+        });
+    }
+
+    private static string RoleIcon(UserRole role) => role switch
+    {
+        UserRole.Newcomer => "🧙",
+        UserRole.Buddy => "🛡️",
+        _ => "👑",
+    };
+}

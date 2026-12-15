@@ -1,0 +1,23 @@
+@using Questline.Domain
+@inject CurrentUserService CurrentUser
+@inject NavigationManager Navigation
+
+@if (_user is not null)
+{
+    @ChildContent(_user)
+}
+
+@code {
+    /// <summary>Renders the content only for a chosen user with this role; otherwise sends to the picker.</summary>
+    [Parameter, EditorRequired] public UserRole Role { get; set; }
+    [Parameter, EditorRequired] public RenderFragment<User> ChildContent { get; set; } = default!;
+
+    private User? _user;
+
+    protected override async Task OnInitializedAsync()
+    {
+        var user = await CurrentUser.GetAsync();
+        if (user?.Role == Role) _user = user;
+        else Navigation.NavigateTo("/");
+    }
+}

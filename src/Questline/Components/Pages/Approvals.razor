@@ -1,0 +1,9 @@
+@page "/approvals"
+@inherits ProgressAwareComponentBase
+
+<PageTitle>Approvals</PageTitle>
+
+<RoleGuard Role="UserRole.Buddy" Context="user">
+    <MudText Typo="Typo.h4" GutterBottom="true">Approvals</MudText>
+    <MudAlert Severity="Severity.Info">Missions waiting for @user.Name's approval will appear here.</MudAlert>
+</RoleGuard>

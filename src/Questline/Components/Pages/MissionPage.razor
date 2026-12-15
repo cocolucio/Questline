@@ -1,0 +1,54 @@
+@page "/missions/{Id:int}"
+@using Microsoft.EntityFrameworkCore
+@using Questline.Components.Missions
+@using Questline.Infrastructure
+@inject IDbContextFactory<QuestlineDbContext> DbFactory
+@inject CurrentUserService CurrentUser
+
+<PageTitle>Mission</PageTitle>
+
+<RoleGuard Role="UserRole.Newcomer" Context="user">
+    @if (_mission is null)
+    {
+        <MudAlert Severity="Severity.Warning">Mission not found.</MudAlert>
+    }
+    else if (_enrollment is null)
+    {
+        <MudAlert Severity="Severity.Warning">You are not enrolled in this mission's project.</MudAlert>
+    }
+    else
+    {
+        <MudText Typo="Typo.h4" GutterBottom="true">@_mission.Title</MudText>
+        <MudText Class="mb-4">@_mission.Description</MudText>
+        @switch (_mission.ValidationType)
+        {
+            case ValidationType.Manual:
+                <ManualMissionPanel Mission="_mission" Enrollment="_enrollment" />
+                break;
+            case ValidationType.Quiz:
+                <QuizMissionPanel Mission="_mission" Enrollment="_enrollment" />
+                break;
+            default:
+                <AutoMissionPanel Mission="_mission" Enrollment="_enrollment" />
+                break;
+        }
+    }
+</RoleGuard>
+
+@code {
+    [Parameter] public int Id { get; set; }
+
+    private Mission? _mission;
+    private Enrollment? _enrollment;
+
+    protected override async Task OnParametersSetAsync()
+    {
+        var user = await CurrentUser.GetAsync();
+        await using var db = await DbFactory.CreateDbContextAsync();
+        _mission = await db.Missions.Include(m => m.Level).Include(m => m.QuizQuestions)
+            .SingleOrDefaultAsync(m => m.Id == Id);
+        _enrollment = _mission is null || user is null
+            ? null
+            : await db.Enrollments.SingleOrDefaultAsync(e => e.NewcomerId == user.Id && e.ProjectId == _mission.Level!.ProjectId);
+    }
+}
