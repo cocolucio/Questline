@@ -1,7 +1,89 @@
+@using Questline.Infrastructure
+@inject QuizService Quiz
+
 <MudPaper Class="pa-4" Outlined="true">
-    <MudText Typo="Typo.subtitle1">Quiz questions editor: coming soon.</MudText>
+    <MudText Typo="Typo.h6" GutterBottom="true">Quiz questions</MudText>
+    <MudText Typo="Typo.body2" Class="mb-4">
+        A quiz needs exactly @QuizRules.QuestionCount questions, each with @QuizRules.MinOptions to @QuizRules.MaxOptions options and one correct option.
+    </MudText>
+
+    @for (var i = 0; i < _questions.Count; i++)
+    {
+        var question = _questions[i];
+        var number = i + 1;
+        <MudPaper Class="pa-3 mb-3" Outlined="true" data-testid="@($"question-{number}")">
+            <MudStack Row="true" AlignItems="AlignItems.Center">
+                <MudTextField T="string" Label="@($"Question {number}")" @bind-Value="question.Text" data-testid="question-text" />
+                <MudButton Color="Color.Error" OnClick="() => _questions.Remove(question)" data-testid="remove-question">Remove question</MudButton>
+            </MudStack>
+            <MudRadioGroup T="int" @bind-Value="question.CorrectOptionIndex">
+                @for (var o = 0; o < question.Options.Count; o++)
+                {
+                    var option = o;
+                    <MudStack Row="true" AlignItems="AlignItems.Center" data-testid="@($"option-{option + 1}")">
+                        <MudRadio T="int" Value="option" title="Correct option" />
+                        <MudTextField T="string" Label="@($"Option {option + 1}")" @bind-Value="question.Options[option]" />
+                        <MudButton OnClick="() => RemoveOption(question, option)" data-testid="remove-option">Remove</MudButton>
+                    </MudStack>
+                }
+            </MudRadioGroup>
+            @if (question.Options.Count < QuizRules.MaxOptions)
+            {
+                <MudButton OnClick="() => question.Options.Add(string.Empty)" data-testid="add-option">Add option</MudButton>
+            }
+        </MudPaper>
+    }
+
+    @if (_questions.Count < QuizRules.QuestionCount)
+    {
+        <MudButton Class="mb-3" OnClick="AddQuestion" data-testid="add-question">Add question</MudButton>
+    }
+
+    @if (_error is not null)
+    {
+        <MudAlert Severity="Severity.Error" Class="mb-3" data-testid="quiz-error">@_error</MudAlert>
+    }
+    else if (_saved)
+    {
+        <MudAlert Severity="Severity.Success" Class="mb-3" data-testid="quiz-saved">Quiz saved.</MudAlert>
+    }
+    <MudButton Variant="Variant.Filled" Color="Color.Primary" OnClick="SaveAsync" data-testid="save-quiz">Save quiz</MudButton>
 </MudPaper>
 
 @code {
-    [Parameter, EditorRequired] public Mission Mission { get; set; } = default!;
+    // Either parameter works: the Lead editor passes Mission, other callers the id.
+    [Parameter] public int MissionId { get; set; }
+    [Parameter] public Mission? Mission { get; set; }
+
+    private int Id => Mission?.Id ?? MissionId;
+
+    private List<QuizQuestion> _questions = [];
+    private string? _error;
+    private bool _saved;
+
+    protected override async Task OnParametersSetAsync()
+    {
+        if (Id == 0) throw new InvalidOperationException("QuizQuestionsEditor needs a Mission or a MissionId parameter.");
+        _questions = await Quiz.GetQuestionsAsync(Id);
+        _error = null;
+        _saved = false;
+    }
+
+    private void AddQuestion() =>
+        _questions.Add(new QuizQuestion { MissionId = Id, Options = ["", ""], CorrectOptionIndex = -1 });
+
+    private static void RemoveOption(QuizQuestion question, int option)
+    {
+        question.Options.RemoveAt(option);
+        if (question.CorrectOptionIndex == option) question.CorrectOptionIndex = -1;
+        else if (question.CorrectOptionIndex > option) question.CorrectOptionIndex--;
+    }
+
+    private async Task SaveAsync()
+    {
+        // Questions are saved in the order shown.
+        for (var i = 0; i < _questions.Count; i++) _questions[i].Order = i + 1;
+        _error = await Quiz.SaveAsync(Id, _questions);
+        _saved = _error is null;
+    }
 }

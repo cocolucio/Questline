@@ -1,8 +1,88 @@
+@inherits ProgressAwareComponentBase
+@using Questline.Infrastructure
+@inject QuizService Quiz
+
 <MudPaper Class="pa-4" Outlined="true">
-    <MudText Typo="Typo.subtitle1">Quiz mission panel: coming soon.</MudText>
+    @if (!_loaded)
+    {
+    }
+    else if (!QuizRules.IsReady(_questions))
+    {
+        <MudAlert Severity="Severity.Info" data-testid="quiz-not-ready">This quiz is not ready yet. Check back later.</MudAlert>
+    }
+    else if (_completed)
+    {
+        <MudAlert Severity="Severity.Success" data-testid="quiz-passed">Quiz passed: mission completed!</MudAlert>
+    }
+    else
+    {
+        @for (var i = 0; i < _questions.Count; i++)
+        {
+            var index = i;
+            var question = _questions[index];
+            <div class="mb-4" data-testid="quiz-question-@(index + 1)">
+                <MudText Typo="Typo.subtitle1">@(index + 1). @question.Text</MudText>
+                <MudRadioGroup T="int?" @bind-Value="_answers[index]">
+                    @for (var o = 0; o < question.Options.Count; o++)
+                    {
+                        var option = o;
+                        <MudRadio T="int?" Value="option">@question.Options[option]</MudRadio>
+                    }
+                </MudRadioGroup>
+            </div>
+        }
+        @if (_result is { Passed: false })
+        {
+            <MudAlert Severity="Severity.Warning" Class="mb-4" data-testid="quiz-score">
+                You got @_result.Correct/@_result.Total right. Try again!
+            </MudAlert>
+        }
+        @if (_completion == CompletionResult.LevelLocked)
+        {
+            <MudAlert Severity="Severity.Warning" Class="mb-4">This mission's level is still locked.</MudAlert>
+        }
+        <MudButton Variant="Variant.Filled" Color="Color.Primary" OnClick="SubmitAsync" data-testid="quiz-submit">Submit answers</MudButton>
+    }
 </MudPaper>
 
 @code {
     [Parameter, EditorRequired] public Mission Mission { get; set; } = default!;
     [Parameter, EditorRequired] public Enrollment Enrollment { get; set; } = default!;
+
+    private List<QuizQuestion> _questions = [];
+    private int?[] _answers = [];
+    private QuizResult? _result;
+    private CompletionResult? _completion;
+    private bool _completed;
+    private int _latestLoad;
+    private bool _loaded;
+
+    protected override async Task OnParametersSetAsync()
+    {
+        _questions = await Quiz.GetQuestionsAsync(Mission.Id);
+        _answers = new int?[_questions.Count];
+        _result = null;
+        _completion = null;
+        await LoadStatusAsync();
+        _loaded = true;
+    }
+
+    protected override async Task OnProgressChangedAsync(int enrollmentId)
+    {
+        if (enrollmentId == Enrollment.Id) await LoadStatusAsync();
+    }
+
+    // Loads can overlap; an older load finishing last must not overwrite a newer one.
+    private async Task LoadStatusAsync()
+    {
+        var load = ++_latestLoad;
+        var status = await Quiz.GetStatusAsync(Enrollment.Id, Mission.Id);
+        if (load == _latestLoad) _completed = status == MissionStatus.Completed;
+    }
+
+    private async Task SubmitAsync()
+    {
+        (_result, _completion) = await Quiz.SubmitAsync(Enrollment.Id, Mission.Id, _answers);
+        if (_completion is CompletionResult.Completed or CompletionResult.AlreadyCompleted) _completed = true;
+    }
 }
