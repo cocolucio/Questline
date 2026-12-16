@@ -17,7 +17,7 @@ public class QuestRulesTests
                 new Level { Id = 2, Order = 2, Missions = [new Mission { Id = 3, Xp = 30 }] },
             ],
         };
-        return new Enrollment { Id = 7, Project = project, StartedAt = Start };
+        return new Enrollment { Id = 7, Newcomer = new User(), Project = project, StartedAt = Start };
     }
 
     private static void SetStatus(Enrollment e, int missionId, MissionStatus status) =>

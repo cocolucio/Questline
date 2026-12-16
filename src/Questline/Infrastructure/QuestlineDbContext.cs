@@ -30,6 +30,7 @@ public class QuestlineDbContext(DbContextOptions<QuestlineDbContext> options) : 
     /// <summary>Loads an enrollment with everything the quest rules need.</summary>
     public Task<Enrollment?> LoadQuestAsync(int enrollmentId) =>
         Enrollments
+            .Include(e => e.Newcomer)
             .Include(e => e.Project!).ThenInclude(p => p.Levels).ThenInclude(l => l.Missions)
             .Include(e => e.Progress)
             .AsSplitQuery()

@@ -17,13 +17,21 @@ builder.Services.AddDbContextFactory<QuestlineDbContext>((sp, options) =>
 builder.Services.AddSingleton(TimeProvider.System);
 builder.Services.AddSingleton<ProgressNotifier>();
 builder.Services.AddScoped<MissionCompletionService>();
+builder.Services.AddScoped<ManualMissionService>();
 builder.Services.AddScoped<QuestStateService>();
+builder.Services.AddScoped<QuizService>();
 builder.Services.AddScoped<ProjectEditorService>();
 builder.Services.AddScoped<EnrollmentService>();
 builder.Services.AddScoped<CurrentUserService>();
 
 builder.Services.Configure<GitHubOptions>(builder.Configuration.GetSection("GitHub"));
-builder.Services.AddSingleton<IGitHubActivityService, NotConfiguredGitHubActivityService>();
+var gitHub = builder.Configuration.GetSection("GitHub").Get<GitHubOptions>() ?? new GitHubOptions();
+if (gitHub.IsConfigured)
+    builder.Services.AddSingleton<IGitHubActivityService>(new OctokitGitHubActivityService(gitHub.Token!));
+else
+    builder.Services.AddSingleton<IGitHubActivityService, NotConfiguredGitHubActivityService>();
+builder.Services.AddSingleton<GitHubPoller>();
+builder.Services.AddHostedService(sp => sp.GetRequiredService<GitHubPoller>());
 
 var app = builder.Build();
 

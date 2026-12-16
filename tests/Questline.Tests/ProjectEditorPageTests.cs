@@ -24,6 +24,9 @@ public class ProjectEditorPageTests : BunitContext, IAsyncLifetime
         Services.AddMudServices();
         Services.AddDbContextFactory<QuestlineDbContext>(o => o.UseSqlite($"Data Source={_dbPath}"));
         Services.AddSingleton(TimeProvider.System);
+        Services.AddSingleton<ProgressNotifier>();
+        Services.AddScoped<MissionCompletionService>();
+        Services.AddScoped<QuizService>();
         Services.AddScoped<ProjectEditorService>();
         Services.AddScoped<EnrollmentService>();
         Services.AddSingleton<CurrentUserService>(new LeadUserService());
@@ -115,7 +118,8 @@ public class ProjectEditorPageTests : BunitContext, IAsyncLifetime
 
         cut.Find($"[data-testid=mission-{quiz.Id}] [data-testid=edit-mission]").Click();
 
-        Assert.Equal(quiz.Id, cut.FindComponent<QuizQuestionsEditor>().Instance.Mission.Id);
+        var editor = cut.FindComponent<QuizQuestionsEditor>();
+        Assert.Equal(quiz.Id, editor.Instance.Mission?.Id ?? editor.Instance.MissionId);
     }
 
     private class LeadUserService() : CurrentUserService(null!, null!)

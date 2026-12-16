@@ -34,9 +34,57 @@ Your choice is kept per browser tab: reloading keeps it, a new tab asks again. U
 
 Stop the app, delete `src/Questline/questline.db` (and any `questline.db-*` files next to it) and run it again.
 
+## GitHub
+
+The "Make your first commit" (AutoCommit) and "Get your first PR merged" (AutoPr) missions complete themselves. Every 60 seconds the app checks one GitHub repository for each newcomer who has a GitHub username:
+
+- **AutoCommit**: the repository has at least one commit whose author is the newcomer's GitHub login.
+- **AutoPr**: the repository has at least one merged pull request opened by the newcomer.
+
+A mission is only checked once its level is unlocked. When it completes, an open quest map updates without a refresh.
+
+### Configure
+
+Two settings, never committed to the repository:
+
+- `GitHub:Token`: a GitHub personal access token.
+- `GitHub:Repo`: the repository to watch, as `owner/name`.
+
+With `dotnet user-secrets` (kept outside the repository, used when running in Development, which `dotnet run` does by default):
+
+```sh
+dotnet user-secrets --project src/Questline set "GitHub:Token" "<your token>"
+dotnet user-secrets --project src/Questline set "GitHub:Repo" "owner/name"
+```
+
+Or with environment variables (bash, then PowerShell):
+
+```sh
+export GitHub__Token="<your token>"
+export GitHub__Repo="owner/name"
+```
+
+```powershell
+$env:GitHub__Token = "<your token>"
+$env:GitHub__Repo = "owner/name"
+```
+
+Restart the app after changing them.
+
+### Token permissions
+
+The token only needs read access to the repository's contents (commits) and pull requests:
+
+- Fine-grained token: select the repository, then **Contents: Read-only** and **Pull requests: Read-only**.
+- Classic token: no scope for a public repository; `repo` for a private one.
+
+### Not configured
+
+If the token or the repository is missing, the app still runs but makes no GitHub calls (unauthenticated calls are limited to 60 per hour). Auto missions then show "GitHub not configured" and never complete. A newcomer with no GitHub username sees "Ask your lead to set your GitHub username". Errors from GitHub (rate limit, network, unknown repository, invalid token) are logged with the repository and username, and the next check goes on.
+
 ## Layout
 
 - `src/Questline/Domain`: entities and the quest rules (unlocking, XP, badges, progress, graduation). Pure C#, no UI and no EF.
-- `src/Questline/Infrastructure`: EF Core (SQLite, created with `EnsureCreated`, no migrations), demo seed, mission completion and quest state services, GitHub contracts.
+- `src/Questline/Infrastructure`: EF Core (SQLite, created with `EnsureCreated`, no migrations), demo seed, mission completion and quest state services, GitHub activity (Octokit) and the 60s poller.
 - `src/Questline/Components`: Blazor (interactive server) pages and components using MudBlazor.
 - `tests/Questline.Tests`: xUnit unit tests and `WebApplicationFactory` integration tests.
