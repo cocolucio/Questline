@@ -1,0 +1,15 @@
+@inherits LayoutComponentBase
+@* For static, public pages: no user picker, since ProtectedSessionStorage needs an interactive circuit. *@
+
+<MudThemeProvider Theme="QuestlineTheme.Theme" IsDarkMode="true" />
+
+<MudLayout>
+    <MudAppBar Elevation="2">
+        <MudText Typo="Typo.h5" Class="questline-title">⚔️ Questline</MudText>
+    </MudAppBar>
+    <MudMainContent>
+        <MudContainer MaxWidth="MaxWidth.Large" Class="py-6">
+            @Body
+        </MudContainer>
+    </MudMainContent>
+</MudLayout>

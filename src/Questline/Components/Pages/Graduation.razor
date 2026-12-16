@@ -1,10 +1,101 @@
 @page "/graduation/{EnrollmentId:int}"
+@attribute [ExcludeFromInteractiveRouting]
+@layout PublicLayout
+@using Questline.Infrastructure
+@inject QuestStateService QuestStates
+@inject NavigationManager Navigation
 
-<PageTitle>Graduation</PageTitle>
+@if (_state is not null)
+{
+    var title = $"{_state.NewcomerName} graduated from {_state.ProjectName}";
+    var description = $"{_state.TotalXp} XP earned in {_state.DaysTaken} days.";
 
-<MudText Typo="Typo.h4" GutterBottom="true">🎓 Graduation</MudText>
-<MudAlert Severity="Severity.Info">The graduation card for enrollment @EnrollmentId is coming soon.</MudAlert>
+    <PageTitle>@(_state.IsGraduated ? title : $"{_state.NewcomerName} is still on the quest")</PageTitle>
+    @if (_state.IsGraduated)
+    {
+        <HeadContent>
+            <meta property="og:type" content="website" />
+            <meta property="og:title" content="@title" />
+            <meta property="og:description" content="@description" />
+            <meta property="og:url" content="@Navigation.Uri" />
+            <meta name="twitter:card" content="summary" />
+            <meta name="twitter:title" content="@title" />
+            <meta name="twitter:description" content="@description" />
+        </HeadContent>
+
+        <article class="grad-card" data-testid="graduation-card">
+            <header class="grad-header">
+                <div class="grad-cap">🎓</div>
+                <p class="grad-kicker">Quest complete</p>
+                <h1 class="grad-name">@_state.NewcomerName</h1>
+                <p class="grad-project">graduated from <strong>@_state.ProjectName</strong></p>
+                <p class="grad-date">@_state.GraduatedAt!.Value.ToString("d MMMM yyyy")</p>
+            </header>
+
+            <div class="grad-stats">
+                <div class="stat"><span class="stat-value" data-testid="total-xp">@_state.TotalXp</span><span class="stat-label">XP</span></div>
+                <div class="stat"><span class="stat-value" data-testid="days-taken">@_state.DaysTaken</span><span class="stat-label">@(_state.DaysTaken == 1 ? "day" : "days")</span></div>
+                <div class="stat"><span class="stat-value">@_state.EarnedBadges.Count</span><span class="stat-label">badges</span></div>
+            </div>
+
+            <div class="grad-badges">
+                @foreach (var badge in _state.EarnedBadges)
+                {
+                    <div class="grad-badge" title="@badge.BadgeName">
+                        <span class="grad-badge-icon">@badge.BadgeIcon</span>
+                        <span class="grad-badge-name">@badge.BadgeName</span>
+                    </div>
+                }
+            </div>
+
+            @foreach (var level in _state.Levels)
+            {
+                <section class="grad-level">
+                    <h2><span class="grad-level-number">Level @level.Level.Order</span> @level.Level.Title</h2>
+                    <ul>
+                        @foreach (var mission in level.Missions.Where(m => m.Status == MissionStatus.Completed))
+                        {
+                            <li><span>✔ @mission.Mission.Title</span><span class="grad-xp">+@mission.Mission.Xp XP</span></li>
+                        }
+                    </ul>
+                </section>
+            }
+
+            <button type="button" class="grad-copy" data-url="@Navigation.Uri"
+                    onclick="navigator.clipboard.writeText(this.dataset.url).then(() => this.textContent = '✔ Link copied')">
+                🔗 Copy link
+            </button>
+        </article>
+    }
+    else
+    {
+        <section class="grad-pending" data-testid="still-on-quest">
+            <div class="grad-cap">⚔️</div>
+            <h1 class="grad-name">@_state.NewcomerName is still on the quest</h1>
+            <div class="grad-progress" role="progressbar" aria-valuenow="@_state.ProgressPercent" aria-valuemin="0" aria-valuemax="100">
+                <div class="grad-progress-fill" style="width:@(_state.ProgressPercent)%"></div>
+            </div>
+            <p class="grad-percent" data-testid="progress-percent">@_state.ProgressPercent% complete</p>
+        </section>
+    }
+}
+else
+{
+    <PageTitle>Not found</PageTitle>
+    <h1>Not found</h1>
+    <p>There is no graduation card here.</p>
+}
 
 @code {
     [Parameter] public int EnrollmentId { get; set; }
+    [CascadingParameter] private HttpContext HttpContext { get; set; } = default!;
+
+    private QuestState? _state;
+
+    protected override async Task OnInitializedAsync()
+    {
+        _state = await QuestStates.GetAsync(EnrollmentId);
+        // Not Navigation.NotFound(): it renders NotFound.razor in this static render, and its MainLayout needs JS interop.
+        if (_state is null) HttpContext.Response.StatusCode = StatusCodes.Status404NotFound;
+    }
 }
