@@ -8,3 +8,6 @@ What: tests/Questline.Tests declares `<FrameworkReference Include="Microsoft.Asp
 ## Overlapping ProgressChanged reloads can leave a page on stale state
 
 What: Pages built on ProgressAwareComponentBase that reload in OnProgressChangedAsync must drop the result of any load superseded by a newer notification (e.g. a load counter checked after the await) · Why: two quick completions start two reloads; the older can finish last and overwrite the newer state, so the map stayed on pre-completion data — found by a flaky bUnit test, not by reading the code · Where: src/Questline/Components/Pages/QuestMap.razor (OnProgressChangedAsync) · Learned: any await-then-assign handler fed by a singleton event needs last-wins protection
+## bUnit tests that render MudBlazor inputs must dispose asynchronously
+
+What: a BunitContext test class whose components render MudTextField/MudSelect etc. implements IAsyncLifetime and disposes via `await DisposeAsync()` instead of overriding Dispose(bool) · Why: those inputs register MudBlazor.PointerEventsNoneService, which only implements IAsyncDisposable, so xUnit's synchronous Dispose throws and fails every test · Where: tests/Questline.Tests/ProjectEditorPageTests.cs · Learned: the QuestMap tests got away with sync Dispose only because that page renders no Mud inputs

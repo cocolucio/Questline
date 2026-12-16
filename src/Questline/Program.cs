@@ -18,6 +18,8 @@ builder.Services.AddSingleton(TimeProvider.System);
 builder.Services.AddSingleton<ProgressNotifier>();
 builder.Services.AddScoped<MissionCompletionService>();
 builder.Services.AddScoped<QuestStateService>();
+builder.Services.AddScoped<ProjectEditorService>();
+builder.Services.AddScoped<EnrollmentService>();
 builder.Services.AddScoped<CurrentUserService>();
 
 builder.Services.Configure<GitHubOptions>(builder.Configuration.GetSection("GitHub"));

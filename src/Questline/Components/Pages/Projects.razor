@@ -1,8 +1,62 @@
 @page "/projects"
+@using Questline.Infrastructure
+@inject ProjectEditorService Editor
+@inject NavigationManager Navigation
 
 <PageTitle>Projects</PageTitle>
 
 <RoleGuard Role="UserRole.Lead" Context="user">
     <MudText Typo="Typo.h4" GutterBottom="true">Projects</MudText>
-    <MudAlert Severity="Severity.Info">The project and mission editor is coming soon.</MudAlert>
+
+    <MudPaper Class="pa-4 mb-6" Outlined="true">
+        <MudText Typo="Typo.h6" GutterBottom="true">New project from a template</MudText>
+        <MudStack Row="true" AlignItems="AlignItems.Center" Spacing="2">
+            <MudSelect T="int?" @bind-Value="_templateId" Label="Template" data-testid="template">
+                @foreach (var template in _projects.Where(p => p.IsTemplate))
+                {
+                    <MudSelectItem T="int?" Value="template.Id">@template.Name</MudSelectItem>
+                }
+            </MudSelect>
+            <MudTextField @bind-Value="_name" Label="Project name" data-testid="project-name" />
+            <MudButton Variant="Variant.Filled" Color="Color.Primary" OnClick="CreateAsync" Disabled="_templateId is null"
+                       data-testid="create-project">Create</MudButton>
+        </MudStack>
+        @if (_error is not null)
+        {
+            <MudAlert Severity="Severity.Error" Class="mt-2" data-testid="error">@_error</MudAlert>
+        }
+    </MudPaper>
+
+    <MudList T="string" data-testid="projects">
+        @foreach (var project in _projects.Where(p => !p.IsTemplate))
+        {
+            <MudListItem T="string" Href="@($"/projects/{project.Id}")" Icon="@Icons.Material.Filled.AccountTree">@project.Name</MudListItem>
+        }
+    </MudList>
 </RoleGuard>
+
+@code {
+    private List<Project> _projects = [];
+    private int? _templateId;
+    private string _name = "";
+    private string? _error;
+
+    protected override async Task OnInitializedAsync()
+    {
+        _projects = await Editor.ListAsync();
+        _templateId = _projects.FirstOrDefault(p => p.IsTemplate)?.Id;
+    }
+
+    private async Task CreateAsync()
+    {
+        try
+        {
+            var id = await Editor.CreateFromTemplateAsync(_templateId!.Value, _name);
+            Navigation.NavigateTo($"/projects/{id}");
+        }
+        catch (RuleViolationException e)
+        {
+            _error = e.Message;
+        }
+    }
+}

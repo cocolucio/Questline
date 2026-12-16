@@ -1,0 +1,251 @@
+@page "/projects/{ProjectId:int}"
+@using Questline.Components.Missions
+@using Questline.Infrastructure
+@inject ProjectEditorService Editor
+@inject EnrollmentService Enrollments
+
+<PageTitle>@(_project?.Name ?? "Project")</PageTitle>
+
+<RoleGuard Role="UserRole.Lead" Context="user">
+    <MudButton Href="/projects" StartIcon="@Icons.Material.Filled.ArrowBack" Class="mb-4">Projects</MudButton>
+    @if (_project is null)
+    {
+        <MudAlert Severity="Severity.Warning">Project not found.</MudAlert>
+    }
+    else
+    {
+        <MudText Typo="Typo.h4" GutterBottom="true">@_project.Name</MudText>
+
+        @foreach (var level in _project.Levels.OrderBy(l => l.Order))
+        {
+            <MudPaper Class="pa-4 mb-4" Outlined="true" data-testid="@($"level-{level.Order}")">
+                <MudStack Row="true" AlignItems="AlignItems.Center" Spacing="2">
+                    <MudText Typo="Typo.h6" Style="white-space:nowrap">Level @level.Order</MudText>
+                    <MudTextField @bind-Value="level.Title" Label="Title" data-testid="level-title" />
+                    <MudTextField @bind-Value="level.BadgeName" Label="Badge name" data-testid="badge-name" />
+                    <MudTextField @bind-Value="level.BadgeIcon" Label="Badge icon" Style="max-width:6rem" data-testid="badge-icon" />
+                    <MudButton Variant="Variant.Outlined" OnClick="() => RunAsync(level.Id, () => Editor.UpdateLevelAsync(level.Id, level.Title, level.BadgeName, level.BadgeIcon))"
+                               data-testid="save-level">Save level</MudButton>
+                </MudStack>
+
+                @if (_errorLevelId == level.Id)
+                {
+                    <MudAlert Severity="Severity.Error" Class="mt-2" data-testid="error">@_error</MudAlert>
+                }
+
+                @foreach (var mission in level.Missions.OrderBy(m => m.Order))
+                {
+                    <div class="mt-3" data-testid="@($"mission-{mission.Id}")">
+                        @if (_editingMissionId == mission.Id)
+                        {
+                            @MissionForm(level)
+                            @if (mission.ValidationType == ValidationType.Quiz)
+                            {
+                                <QuizQuestionsEditor Mission="mission" />
+                            }
+                        }
+                        else
+                        {
+                            <MudStack Row="true" AlignItems="AlignItems.Center" Spacing="1">
+                                <MudText Style="flex:1"><strong>@mission.Order. @mission.Title</strong> · @mission.Xp XP · @TypeLabel(mission.ValidationType)</MudText>
+                                <MudIconButton Icon="@Icons.Material.Filled.ArrowUpward" Size="Size.Small" aria-label="Move up"
+                                               OnClick="() => RunAsync(level.Id, () => Editor.MoveMissionAsync(mission.Id, -1))" />
+                                <MudIconButton Icon="@Icons.Material.Filled.ArrowDownward" Size="Size.Small" aria-label="Move down"
+                                               OnClick="() => RunAsync(level.Id, () => Editor.MoveMissionAsync(mission.Id, 1))" />
+                                <MudIconButton Icon="@Icons.Material.Filled.Edit" Size="Size.Small" aria-label="Edit" data-testid="edit-mission"
+                                               OnClick="() => StartEdit(level, mission)" />
+                                <MudIconButton Icon="@Icons.Material.Filled.Delete" Size="Size.Small" Color="Color.Error" aria-label="Delete" data-testid="delete-mission"
+                                               OnClick="() => DeleteAsync(level, mission)" />
+                            </MudStack>
+                            @if (_confirmDelete is { } confirm && confirm.MissionId == mission.Id)
+                            {
+                                <MudAlert Severity="Severity.Warning" Class="mt-1" data-testid="confirm-delete">
+                                    @confirm.ProgressCount newcomer progress record(s) on this mission will be deleted too.
+                                    <MudButton Color="Color.Error" Size="Size.Small" data-testid="confirm-delete-yes"
+                                               OnClick="() => RunAsync(level.Id, () => Editor.DeleteMissionAsync(mission.Id))">Delete anyway</MudButton>
+                                    <MudButton Size="Size.Small" OnClick="() => _confirmDelete = null">Cancel</MudButton>
+                                </MudAlert>
+                            }
+                        }
+                    </div>
+                }
+
+                @if (_editingMissionId == 0 && _editingLevelId == level.Id)
+                {
+                    <div class="mt-3">@MissionForm(level)</div>
+                }
+                else
+                {
+                    <MudButton Class="mt-2" StartIcon="@Icons.Material.Filled.Add" data-testid="add-mission"
+                               OnClick="() => StartEdit(level, null)">Add mission</MudButton>
+                }
+            </MudPaper>
+        }
+
+        <MudText Typo="Typo.h5" Class="mt-8" GutterBottom="true">Newcomers</MudText>
+        <MudPaper Class="pa-4 mb-4" Outlined="true">
+            @foreach (var enrollment in _enrollments)
+            {
+                <MudStack Row="true" AlignItems="AlignItems.Center" Spacing="2" data-testid="@($"enrollment-{enrollment.Id}")">
+                    <MudText Style="min-width:10rem">🧙 @enrollment.Newcomer!.Name</MudText>
+                    <MudText Typo="Typo.body2" Style="min-width:10rem">Buddy: @enrollment.Buddy?.Name</MudText>
+                    <MudTextField @bind-Value="enrollment.Newcomer!.GitHubUsername" Label="GitHub username" data-testid="github-username" />
+                    <MudButton Variant="Variant.Outlined" Size="Size.Small" data-testid="save-github"
+                               OnClick="() => RunAsync(EnrollmentErrorId, () => Enrollments.SetGitHubUsernameAsync(enrollment.NewcomerId, enrollment.Newcomer!.GitHubUsername))">Save</MudButton>
+                </MudStack>
+            }
+
+            <MudText Typo="Typo.h6" Class="mt-4">Enroll a newcomer</MudText>
+            <MudSwitch T="bool" @bind-Value="_enrollNew" Label="New newcomer" Color="Color.Primary" data-testid="enroll-new" />
+            <MudStack Row="true" AlignItems="AlignItems.Center" Spacing="2">
+                @if (_enrollNew)
+                {
+                    <MudTextField @bind-Value="_newName" Label="Name" data-testid="new-name" />
+                    <MudTextField @bind-Value="_newGitHub" Label="GitHub username" data-testid="new-github" />
+                }
+                else
+                {
+                    <MudSelect T="int?" @bind-Value="_newcomerId" Label="Newcomer" data-testid="newcomer">
+                        @foreach (var newcomer in _newcomers)
+                        {
+                            <MudSelectItem T="int?" Value="newcomer.Id">@newcomer.Name</MudSelectItem>
+                        }
+                    </MudSelect>
+                }
+                <MudSelect T="int?" @bind-Value="_buddyId" Label="Buddy" data-testid="buddy">
+                    @foreach (var buddy in _buddies)
+                    {
+                        <MudSelectItem T="int?" Value="buddy.Id">@buddy.Name</MudSelectItem>
+                    }
+                </MudSelect>
+                <MudButton Variant="Variant.Filled" Color="Color.Primary" OnClick="EnrollAsync" data-testid="enroll">Enroll</MudButton>
+            </MudStack>
+            @if (_errorLevelId == EnrollmentErrorId)
+            {
+                <MudAlert Severity="Severity.Error" Class="mt-2" data-testid="error">@_error</MudAlert>
+            }
+        </MudPaper>
+    }
+</RoleGuard>
+
+@code {
+    private const int EnrollmentErrorId = -1;
+
+    [Parameter] public int ProjectId { get; set; }
+
+    private Project? _project;
+    private List<Enrollment> _enrollments = [];
+    private List<User> _newcomers = [];
+    private List<User> _buddies = [];
+
+    /// <summary>Where the last refusal is shown: a level id, or EnrollmentErrorId.</summary>
+    private int? _errorLevelId;
+    private string? _error;
+
+    private int? _editingMissionId; // 0 while adding
+    private int? _editingLevelId;
+    private MissionDraft _draft = new();
+    private (int MissionId, int ProgressCount)? _confirmDelete;
+
+    private bool _enrollNew;
+    private int? _newcomerId;
+    private int? _buddyId;
+    private string _newName = "";
+    private string _newGitHub = "";
+
+    protected override Task OnParametersSetAsync() => ReloadAsync();
+
+    private async Task ReloadAsync()
+    {
+        _project = await Editor.LoadAsync(ProjectId);
+        _enrollments = await Enrollments.ListAsync(ProjectId);
+        _newcomers = await Enrollments.UsersAsync(UserRole.Newcomer);
+        _buddies = await Enrollments.UsersAsync(UserRole.Buddy);
+    }
+
+    /// <summary>Runs an edit and reloads; a refused edit shows its message at the given place instead.</summary>
+    private async Task RunAsync(int errorId, Func<Task> edit)
+    {
+        try
+        {
+            await edit();
+            _error = null;
+            _errorLevelId = null;
+            _editingMissionId = null;
+            _editingLevelId = null;
+            _confirmDelete = null;
+            await ReloadAsync();
+        }
+        catch (RuleViolationException e)
+        {
+            _error = e.Message;
+            _errorLevelId = errorId;
+        }
+    }
+
+    private void StartEdit(Level level, Mission? mission)
+    {
+        _editingLevelId = level.Id;
+        _editingMissionId = mission?.Id ?? 0;
+        _draft = mission is null
+            ? new MissionDraft()
+            : new MissionDraft { Title = mission.Title, Description = mission.Description, Xp = mission.Xp, Type = mission.ValidationType };
+        _confirmDelete = null;
+    }
+
+    private Task SaveMissionAsync(Level level) => RunAsync(level.Id, () => _editingMissionId is > 0 and var id
+        ? Editor.UpdateMissionAsync(id, _draft.Title, _draft.Description, _draft.Xp, _draft.Type)
+        : Editor.AddMissionAsync(level.Id, _draft.Title, _draft.Description, _draft.Xp, _draft.Type));
+
+    private async Task DeleteAsync(Level level, Mission mission)
+    {
+        var progressCount = await Editor.CountProgressAsync(mission.Id);
+        if (progressCount == 0) await RunAsync(level.Id, () => Editor.DeleteMissionAsync(mission.Id));
+        else _confirmDelete = (mission.Id, progressCount);
+    }
+
+    private Task EnrollAsync() => RunAsync(EnrollmentErrorId, async () =>
+    {
+        if (_enrollNew) await Enrollments.EnrollNewAsync(ProjectId, _newName, _newGitHub, _buddyId);
+        else await Enrollments.EnrollAsync(ProjectId, _newcomerId, _buddyId);
+        _newName = _newGitHub = "";
+        _newcomerId = null;
+    });
+
+    private RenderFragment MissionForm(Level level) => __builder =>
+    {
+        <MudStack Spacing="1" data-testid="mission-form">
+            <MudStack Row="true" Spacing="2">
+                <MudTextField @bind-Value="_draft.Title" Label="Title" data-testid="mission-title" />
+                <MudNumericField @bind-Value="_draft.Xp" Label="XP" Min="0" Style="max-width:8rem" data-testid="mission-xp" />
+                <MudSelect T="ValidationType" @bind-Value="_draft.Type" Label="Validation" Style="max-width:14rem" data-testid="mission-type">
+                    @foreach (var type in Enum.GetValues<ValidationType>())
+                    {
+                        <MudSelectItem T="ValidationType" Value="type">@TypeLabel(type)</MudSelectItem>
+                    }
+                </MudSelect>
+            </MudStack>
+            <MudTextField @bind-Value="_draft.Description" Label="Description" Lines="2" data-testid="mission-description" />
+            <MudStack Row="true" Spacing="1">
+                <MudButton Variant="Variant.Filled" Color="Color.Primary" OnClick="() => SaveMissionAsync(level)" data-testid="save-mission">Save mission</MudButton>
+                <MudButton OnClick="() => { _editingMissionId = null; _editingLevelId = null; }">Cancel</MudButton>
+            </MudStack>
+        </MudStack>
+    };
+
+    private static string TypeLabel(ValidationType type) => type switch
+    {
+        ValidationType.Manual => "Manual",
+        ValidationType.Quiz => "Quiz",
+        ValidationType.AutoCommit => "Auto: commit",
+        _ => "Auto: pull request",
+    };
+
+    private class MissionDraft
+    {
+        public string Title { get; set; } = "";
+        public string Description { get; set; } = "";
+        public int Xp { get; set; } = 100;
+        public ValidationType Type { get; set; }
+    }
+}

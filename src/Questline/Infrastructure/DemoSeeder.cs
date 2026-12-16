@@ -13,7 +13,7 @@ public static class DemoSeeder
         if (db.Projects.Any()) return;
 
         var template = BuildTemplate();
-        var demo = CopyOf(template, DemoProjectName);
+        var demo = ProjectRules.CreateFromTemplate(template, DemoProjectName);
 
         var lead = new User { Name = "Morgan Lee", Role = UserRole.Lead };
         var buddy = new User { Name = "Sam Ortiz", Role = UserRole.Buddy };
@@ -140,21 +140,4 @@ public static class DemoSeeder
 
     private static Mission Manual(int order, string title, string description, int xp) =>
         new() { Order = order, Title = title, Description = description, Xp = xp, ValidationType = ValidationType.Manual };
-
-    private static Project CopyOf(Project template, string name) => new()
-    {
-        Name = name,
-        Levels = template.Levels.Select(l => new Level
-        {
-            Order = l.Order, Title = l.Title, BadgeName = l.BadgeName, BadgeIcon = l.BadgeIcon,
-            Missions = l.Missions.Select(m => new Mission
-            {
-                Order = m.Order, Title = m.Title, Description = m.Description, Xp = m.Xp, ValidationType = m.ValidationType,
-                QuizQuestions = m.QuizQuestions.Select(q => new QuizQuestion
-                {
-                    Order = q.Order, Text = q.Text, Options = [.. q.Options], CorrectOptionIndex = q.CorrectOptionIndex,
-                }).ToList(),
-            }).ToList(),
-        }).ToList(),
-    };
 }
