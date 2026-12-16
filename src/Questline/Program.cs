@@ -23,7 +23,13 @@ builder.Services.AddScoped<QuizService>();
 builder.Services.AddScoped<CurrentUserService>();
 
 builder.Services.Configure<GitHubOptions>(builder.Configuration.GetSection("GitHub"));
-builder.Services.AddSingleton<IGitHubActivityService, NotConfiguredGitHubActivityService>();
+var gitHub = builder.Configuration.GetSection("GitHub").Get<GitHubOptions>() ?? new GitHubOptions();
+if (gitHub.IsConfigured)
+    builder.Services.AddSingleton<IGitHubActivityService>(new OctokitGitHubActivityService(gitHub.Token!));
+else
+    builder.Services.AddSingleton<IGitHubActivityService, NotConfiguredGitHubActivityService>();
+builder.Services.AddSingleton<GitHubPoller>();
+builder.Services.AddHostedService(sp => sp.GetRequiredService<GitHubPoller>());
 
 var app = builder.Build();
 
