@@ -1,8 +1,71 @@
+@inherits ProgressAwareComponentBase
+@using Questline.Infrastructure
+@inject ManualMissionService ManualMissions
+
 <MudPaper Class="pa-4" Outlined="true">
-    <MudText Typo="Typo.subtitle1">Manual mission panel: coming soon.</MudText>
+    @if (_view is not null)
+    {
+        @switch (_view.Status)
+        {
+            case MissionStatus.Completed:
+                <MudAlert Severity="Severity.Success" data-testid="manual-completed">Completed: +@Mission.Xp XP</MudAlert>
+                break;
+            case MissionStatus.PendingApproval:
+                <MudAlert Severity="Severity.Info" data-testid="manual-waiting">Waiting for @(_view.BuddyName ?? "your buddy")</MudAlert>
+                break;
+            default:
+                @if (_view.ReviewNote is not null)
+                {
+                    <MudAlert Severity="Severity.Warning" Class="mb-3" data-testid="review-note">
+                        @(_view.BuddyName ?? "Your buddy") sent it back: @_view.ReviewNote
+                    </MudAlert>
+                }
+                @if (_view.CanSubmit)
+                {
+                    <MudButton Variant="Variant.Filled" Color="Color.Primary" OnClick="SubmitAsync" Disabled="_submitting"
+                               data-testid="mark-as-done">Mark as done</MudButton>
+                }
+                else
+                {
+                    <MudText>This mission's level is locked.</MudText>
+                }
+                break;
+        }
+    }
 </MudPaper>
 
 @code {
     [Parameter, EditorRequired] public Mission Mission { get; set; } = default!;
     [Parameter, EditorRequired] public Enrollment Enrollment { get; set; } = default!;
+
+    private ManualMissionView? _view;
+    private bool _submitting;
+    private int _latestLoad;
+
+    protected override Task OnParametersSetAsync() => LoadAsync();
+
+    protected override Task OnProgressChangedAsync(int enrollmentId) =>
+        enrollmentId == Enrollment.Id ? LoadAsync() : Task.CompletedTask;
+
+    private async Task LoadAsync()
+    {
+        // Notifications can overlap; an older load finishing last must not overwrite a newer one.
+        var load = ++_latestLoad;
+        var view = await ManualMissions.GetViewAsync(Enrollment.Id, Mission.Id);
+        if (load == _latestLoad) _view = view;
+    }
+
+    private async Task SubmitAsync()
+    {
+        _submitting = true;
+        try
+        {
+            await ManualMissions.SubmitAsync(Enrollment.Id, Mission.Id);
+            await LoadAsync();
+        }
+        finally
+        {
+            _submitting = false;
+        }
+    }
 }

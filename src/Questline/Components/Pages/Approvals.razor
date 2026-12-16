@@ -1,9 +1,84 @@
 @page "/approvals"
 @inherits ProgressAwareComponentBase
+@using Questline.Infrastructure
+@inject CurrentUserService CurrentUser
+@inject ManualMissionService ManualMissions
 
 <PageTitle>Approvals</PageTitle>
 
 <RoleGuard Role="UserRole.Buddy" Context="user">
     <MudText Typo="Typo.h4" GutterBottom="true">Approvals</MudText>
-    <MudAlert Severity="Severity.Info">Missions waiting for @user.Name's approval will appear here.</MudAlert>
+    @if (_requests.Count == 0)
+    {
+        <MudAlert Severity="Severity.Info" data-testid="no-approvals">No missions are waiting for @user.Name's approval.</MudAlert>
+    }
+    else
+    {
+        <MudTable Items="_requests" Dense="true" Elevation="0">
+            <HeaderContent>
+                <MudTh>Newcomer</MudTh>
+                <MudTh>Mission</MudTh>
+                <MudTh>Submitted</MudTh>
+                <MudTh>Note (if rejecting)</MudTh>
+                <MudTh></MudTh>
+            </HeaderContent>
+            <RowTemplate>
+                <MudTd data-testid="approval-newcomer">@context.Newcomer</MudTd>
+                <MudTd data-testid="approval-mission">@context.Mission</MudTd>
+                <MudTd>@context.SubmittedAt.ToLocalTime().ToString("g")</MudTd>
+                <MudTd>
+                    <MudTextField T="string" Value="NoteFor(context)" ValueChanged="v => _notes[Key(context)] = v"
+                                  Placeholder="Optional" Immediate="true" data-testid="reject-note" />
+                </MudTd>
+                <MudTd>
+                    <MudButton Color="Color.Success" Variant="Variant.Filled" OnClick="() => ApproveAsync(context)"
+                               data-testid="approve">Approve</MudButton>
+                    <MudButton Color="Color.Error" Variant="Variant.Text" OnClick="() => RejectAsync(context)"
+                               data-testid="reject">Reject</MudButton>
+                </MudTd>
+            </RowTemplate>
+        </MudTable>
+    }
 </RoleGuard>
+
+@code {
+    private List<ApprovalRequest> _requests = [];
+    private readonly Dictionary<(int, int), string?> _notes = [];
+    private int? _buddyId;
+    private int _latestLoad;
+
+    protected override async Task OnInitializedAsync()
+    {
+        var user = await CurrentUser.GetAsync();
+        if (user?.Role != UserRole.Buddy) return;
+        _buddyId = user.Id;
+        await LoadAsync();
+    }
+
+    protected override Task OnProgressChangedAsync(int enrollmentId) => _buddyId is null ? Task.CompletedTask : LoadAsync();
+
+    private async Task LoadAsync()
+    {
+        // Notifications can overlap; an older load finishing last must not overwrite a newer one.
+        var load = ++_latestLoad;
+        var requests = await ManualMissions.GetPendingAsync(_buddyId!.Value);
+        if (load == _latestLoad) _requests = requests;
+    }
+
+    private static (int, int) Key(ApprovalRequest r) => (r.EnrollmentId, r.MissionId);
+
+    private string? NoteFor(ApprovalRequest r) => _notes.GetValueOrDefault(Key(r));
+
+    private async Task ApproveAsync(ApprovalRequest r)
+    {
+        await ManualMissions.ApproveAsync(r.EnrollmentId, r.MissionId, _buddyId!.Value);
+        await LoadAsync();
+    }
+
+    private async Task RejectAsync(ApprovalRequest r)
+    {
+        await ManualMissions.RejectAsync(r.EnrollmentId, r.MissionId, _buddyId!.Value, NoteFor(r));
+        _notes.Remove(Key(r));
+        await LoadAsync();
+    }
+}

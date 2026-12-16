@@ -17,6 +17,7 @@ builder.Services.AddDbContextFactory<QuestlineDbContext>((sp, options) =>
 builder.Services.AddSingleton(TimeProvider.System);
 builder.Services.AddSingleton<ProgressNotifier>();
 builder.Services.AddScoped<MissionCompletionService>();
+builder.Services.AddScoped<ManualMissionService>();
 builder.Services.AddScoped<QuestStateService>();
 builder.Services.AddScoped<CurrentUserService>();
 
