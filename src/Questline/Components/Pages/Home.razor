@@ -22,9 +22,9 @@
         {
             <MudItem xs="12" sm="4">
                 <MudPaper Class="pa-6 cursor-pointer" Elevation="4" Style="text-align:center" @onclick="() => _role = role">
-                    <MudText Typo="Typo.h2">@RoleIcon(role)</MudText>
+                    <MudText Typo="Typo.h2">@RoleInfo.Icon(role)</MudText>
                     <MudText Typo="Typo.h5">@role</MudText>
-                    <MudText Typo="Typo.body2" data-testid="role-description">@RoleDescription(role)</MudText>
+                    <MudText Typo="Typo.body2" data-testid="role-description">@RoleInfo.Description(role)</MudText>
                 </MudPaper>
             </MudItem>
         }
@@ -37,6 +37,7 @@
             <li>Switch to <b>Riley Novak</b> (Newcomer) to see a finished quest and open the graduation card.</li>
             <li>Switch to <b>Morgan Lee</b> (Lead) to browse the "Acme Storefront" project, edit its missions and enroll newcomers.</li>
         </ol>
+        <MudLink Href="/help" data-testid="help-link">How Questline works: roles, levels, missions, XP and badges</MudLink>
     </MudPaper>
 }
 else
@@ -47,7 +48,7 @@ else
         {
             <MudItem xs="12" sm="6" md="4">
                 <MudPaper Class="pa-4 cursor-pointer" Elevation="4" @onclick="() => ChooseAsync(user)">
-                    <MudText Typo="Typo.h6">@RoleIcon(user.Role) @user.Name</MudText>
+                    <MudText Typo="Typo.h6">@RoleInfo.Icon(user.Role) @user.Name</MudText>
                 </MudPaper>
             </MudItem>
         }
@@ -74,18 +75,4 @@ else
             _ => "/projects",
         });
     }
-
-    private static string RoleDescription(UserRole role) => role switch
-    {
-        UserRole.Newcomer => "Follows the quest map and completes missions.",
-        UserRole.Buddy => "Reviews and approves manual missions.",
-        _ => "Creates projects, edits missions and enrolls newcomers.",
-    };
-
-    private static string RoleIcon(UserRole role) => role switch
-    {
-        UserRole.Newcomer => "🧙",
-        UserRole.Buddy => "🛡️",
-        _ => "👑",
-    };
 }

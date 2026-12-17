@@ -1,0 +1,80 @@
+using System.Net;
+using System.Text.RegularExpressions;
+using Questline.Domain;
+using Questline.Infrastructure.GitHub;
+
+namespace Questline.Tests;
+
+public class HelpPageTests(QuestlineAppFactory factory) : IClassFixture<QuestlineAppFactory>
+{
+    private async Task<string> GetHelpAsync(string url)
+    {
+        var response = await factory.CreateClient().GetAsync(url);
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        return await response.Content.ReadAsStringAsync();
+    }
+
+    private static List<string> HighlightedRoles(string html) =>
+        Regex.Matches(html, "id=\"(\\w+)\"[^>]*data-testid=\"highlighted-role\"").Select(m => m.Groups[1].Value).ToList();
+
+    [Fact]
+    public async Task Opens_without_a_chosen_user_and_has_every_section_anchor()
+    {
+        var html = await GetHelpAsync("/help");
+
+        foreach (var anchor in new[] { "about", "roles", "newcomer", "buddy", "lead", "levels", "missions", "xp-badges-graduation", "demo" })
+            Assert.Contains($"id=\"{anchor}\"", html);
+        foreach (var role in Enum.GetValues<UserRole>())
+            Assert.Contains(System.Net.WebUtility.HtmlEncode(Components.Shared.RoleInfo.Description(role)), html);
+        Assert.Contains("href=\"/\"", html);
+        Assert.Contains("https://github.com/cocolucio/Questline", html);
+    }
+
+    [Fact]
+    public async Task Shows_the_numbers_from_the_domain_rules()
+    {
+        var html = await GetHelpAsync("/help");
+
+        Assert.Matches($"data-testid=\"level-count\"[^>]*>{ProjectRules.LevelCount}<", html);
+        Assert.Matches($"data-testid=\"min-xp\"[^>]*>{ProjectRules.MinXp}<", html);
+        Assert.Matches($"data-testid=\"max-xp\"[^>]*>{ProjectRules.MaxXp}<", html);
+        Assert.Matches($"data-testid=\"quiz-question-count\"[^>]*>{QuizRules.QuestionCount}<", html);
+        Assert.Matches($"data-testid=\"quiz-min-options\"[^>]*>{QuizRules.MinOptions}<", html);
+        Assert.Matches($"data-testid=\"quiz-max-options\"[^>]*>{QuizRules.MaxOptions}<", html);
+        Assert.Matches($"data-testid=\"github-interval\"[^>]*>{GitHubPoller.Interval.TotalSeconds}<", html);
+    }
+
+    [Fact]
+    public async Task Lists_the_four_mission_types()
+    {
+        var html = await GetHelpAsync("/help");
+
+        Assert.Contains("Manual, approved by a buddy.", html);
+        Assert.Contains("Quiz.", html);
+        Assert.Contains("Automatic on first commit.", html);
+        Assert.Contains("Automatic on first merged PR.", html);
+    }
+
+    [Theory]
+    [InlineData("buddy")]
+    [InlineData("BUDDY")]
+    public async Task Highlights_the_role_named_in_the_query(string role)
+    {
+        var html = await GetHelpAsync($"/help?role={role}");
+
+        Assert.Equal(["buddy"], HighlightedRoles(html));
+        Assert.Single(Regex.Matches(html, "Your role"));
+    }
+
+    [Theory]
+    [InlineData("/help")]
+    [InlineData("/help?role=wizard")]
+    [InlineData("/help?role=1")]
+    public async Task Highlights_no_role_otherwise(string url)
+    {
+        var html = await GetHelpAsync(url);
+
+        Assert.Empty(HighlightedRoles(html));
+        Assert.DoesNotContain("Your role", html);
+    }
+}

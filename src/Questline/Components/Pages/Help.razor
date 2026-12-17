@@ -1,0 +1,126 @@
+@page "/help"
+@attribute [ExcludeFromInteractiveRouting]
+@layout PublicLayout
+@using Questline.Infrastructure.GitHub
+
+<PageTitle>Help · Questline</PageTitle>
+
+<article class="help">
+    <p><a href="/">← Back to Questline</a></p>
+    <h1>How Questline works</h1>
+
+    <section id="about">
+        <h2>What Questline is</h2>
+        <p>
+            Questline turns onboarding into a quest. A newcomer joins a project and works through its levels of missions,
+            earning XP and a badge for every level, with a buddy at their side. When every mission is done, they graduate.
+        </p>
+        <p>To see it in action, follow the <a href="/">"Try it" steps on the home page</a>.</p>
+    </section>
+
+    <section id="roles">
+        <h2>Roles</h2>
+        <p>Every user has one role. Pick a user on the home page to play as them; <b>Switch</b> in the header lets you pick another.</p>
+
+        @foreach (var role in Enum.GetValues<UserRole>())
+        {
+            var highlighted = role == _role;
+            <section id="@RoleInfo.Anchor(role)" class="help-role @(highlighted ? "help-role-highlighted" : "")"
+                     data-testid="@(highlighted ? "highlighted-role" : "role")">
+                @if (highlighted)
+                {
+                    <p class="help-your-role">Your role</p>
+                }
+                <h3>@RoleInfo.Icon(role) @role</h3>
+                <p><b>@RoleInfo.Description(role)</b></p>
+                @switch (role)
+                {
+                    case UserRole.Newcomer:
+                        <ul>
+                            <li><b>Quest map</b> shows your project's levels, missions, XP, badges and progress.</li>
+                            <li>Open an unlocked mission to complete it. How it completes depends on its <a href="#missions">type</a>.</li>
+                            <li>Finish every mission to graduate and get a graduation card you can share.</li>
+                        </ul>
+                        break;
+                    case UserRole.Buddy:
+                        <ul>
+                            <li><b>Approvals</b> lists the manual missions your newcomers have marked as done.</li>
+                            <li>Approve one to complete it, or reject it with a note so the newcomer can try again.</li>
+                        </ul>
+                        break;
+                    case UserRole.Lead:
+                        <ul>
+                            <li><b>Projects</b> lists your projects. Create one from a template, then edit it.</li>
+                            <li>Edit each level's title and badge, and add, edit, reorder or delete its missions, including quiz questions.</li>
+                            <li>Enroll a newcomer in a project with a buddy, and set their GitHub username for the automatic missions.</li>
+                        </ul>
+                        break;
+                }
+            </section>
+        }
+    </section>
+
+    <section id="levels">
+        <h2>Levels</h2>
+        <p>
+            A project has <span data-testid="level-count">@ProjectRules.LevelCount</span> levels, each with at least one mission.
+            The first level is always unlocked. Each next level unlocks when every mission in the level before it is complete;
+            the missions of a locked level can't be completed yet.
+        </p>
+    </section>
+
+    <section id="missions">
+        <h2>Missions</h2>
+        <p>Each mission is worth XP and completes in one of four ways:</p>
+        <ul>
+            <li><b>Manual, approved by a buddy.</b> The newcomer marks the mission as done, and it waits for their buddy. It completes when the buddy approves it; if the buddy rejects it, the newcomer sees the note and can mark it done again.</li>
+            <li>
+                <b>Quiz.</b> <span data-testid="quiz-question-count">@QuizRules.QuestionCount</span> questions, each with
+                <span data-testid="quiz-min-options">@QuizRules.MinOptions</span> to <span data-testid="quiz-max-options">@QuizRules.MaxOptions</span> options.
+                Answer every question correctly to complete it; otherwise try again.
+            </li>
+            <li><b>Automatic on first commit.</b> Completes by itself once the newcomer's first commit appears in the GitHub repository Questline watches.</li>
+            <li><b>Automatic on first merged PR.</b> Completes by itself once the newcomer's first pull request is merged in that repository.</li>
+        </ul>
+        <p>
+            Questline checks GitHub for the automatic missions every <span data-testid="github-interval">@GitHubPoller.Interval.TotalSeconds</span> seconds,
+            using the newcomer's GitHub username. When GitHub isn't set up, these missions show "not configured".
+        </p>
+    </section>
+
+    <section id="xp-badges-graduation">
+        <h2>XP, badges and graduation</h2>
+        <ul>
+            <li>
+                Every mission is worth between <span data-testid="min-xp">@ProjectRules.MinXp</span> and
+                <span data-testid="max-xp">@ProjectRules.MaxXp</span> XP. A newcomer's total XP is the sum of the missions they have completed.
+            </li>
+            <li>Completing every mission in a level earns that level's badge.</li>
+            <li>Completing every mission in the project means graduation, with a public graduation card showing the XP, badges and days taken, and a link to share it.</li>
+        </ul>
+    </section>
+
+    <section id="demo">
+        <h2>About the demo</h2>
+        <ul>
+            <li>There is no login: pick any user on the home page to play as them.</li>
+            <li>All users are fictional, and the data may be reset when the server restarts.</li>
+            <li>Automatic GitHub missions show "not configured" on the public demo.</li>
+        </ul>
+        <p>
+            Running Questline yourself? Setup, the GitHub token (<code>GitHub__Token</code> / <code>GitHub__Repo</code>), resetting the demo and
+            deploying to Render are in the <a href="https://github.com/cocolucio/Questline#readme">README</a>.
+        </p>
+    </section>
+</article>
+
+@code {
+    [SupplyParameterFromQuery(Name = "role")] private string? RoleName { get; set; }
+
+    private UserRole? _role;
+
+    // Matched by name only: Enum.TryParse would also accept numbers such as "1".
+    protected override void OnParametersSet() =>
+        _role = Enum.GetValues<UserRole>().Cast<UserRole?>()
+            .FirstOrDefault(r => string.Equals(r.ToString(), RoleName, StringComparison.OrdinalIgnoreCase));
+}

@@ -29,6 +29,8 @@
             </MudStack>
         }
         <MudSpacer />
+        <MudIconButton Href="@HelpUrl" Icon="@Icons.Material.Filled.HelpOutline" Color="Color.Inherit"
+                       aria-label="Help" title="Help" data-testid="help-button" />
         @if (_user is not null)
         {
             <MudChip T="string" Color="Color.Secondary" Variant="Variant.Outlined">@_user.Role</MudChip>
@@ -51,6 +53,9 @@
 
 @code {
     private User? _user;
+
+    // /help is static and can't read the chosen user, so the role travels in the query string.
+    private string HelpUrl => _user is null ? "/help" : $"/help?role={RoleInfo.Anchor(_user.Role)}#{RoleInfo.Anchor(_user.Role)}";
 
     protected override async Task OnInitializedAsync()
     {

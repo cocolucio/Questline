@@ -51,6 +51,8 @@ public class HomePageTests : BunitContext
         var steps = cut.FindAll("[data-testid=walkthrough] li");
         Assert.Equal(4, steps.Count);
         Assert.Contains("Sam Ortiz", steps[0].TextContent);
+
+        Assert.Equal("/help", cut.Find("[data-testid=help-link]").GetAttribute("href"));
     }
 
     [Fact]
