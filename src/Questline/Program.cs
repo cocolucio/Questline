@@ -22,6 +22,7 @@ builder.Services.AddScoped<QuestStateService>();
 builder.Services.AddScoped<QuizService>();
 builder.Services.AddScoped<ProjectEditorService>();
 builder.Services.AddScoped<EnrollmentService>();
+builder.Services.AddScoped<AwardService>();
 builder.Services.AddScoped<CurrentUserService>();
 
 builder.Services.Configure<GitHubOptions>(builder.Configuration.GetSection("GitHub"));

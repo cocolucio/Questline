@@ -6,12 +6,17 @@ public enum UserRole { Newcomer, Lead, Buddy }
 
 public enum MissionStatus { NotStarted, PendingApproval, Completed }
 
+public enum RedemptionStatus { Requested, Delivered, Rejected }
+
 public class Project
 {
     public int Id { get; set; }
     public string Name { get; set; } = "";
     public bool IsTemplate { get; set; }
+    /// <summary>Whether its newcomers can exchange XP for awards. Off by default.</summary>
+    public bool AwardsEnabled { get; set; }
     public List<Level> Levels { get; set; } = [];
+    public List<Award> Awards { get; set; } = [];
 }
 
 public class Level
@@ -72,6 +77,7 @@ public class Enrollment
     public DateTimeOffset StartedAt { get; set; }
     public DateTimeOffset? GraduatedAt { get; set; }
     public List<MissionProgress> Progress { get; set; } = [];
+    public List<Redemption> Redemptions { get; set; } = [];
 }
 
 public class MissionProgress
@@ -85,4 +91,36 @@ public class MissionProgress
     public DateTimeOffset? SubmittedAt { get; set; }
     public DateTimeOffset? CompletedAt { get; set; }
     public string? ReviewNote { get; set; }
+}
+
+public class Award
+{
+    public int Id { get; set; }
+    public int ProjectId { get; set; }
+    public Project? Project { get; set; }
+    public string Name { get; set; } = "";
+    public string Description { get; set; } = "";
+    /// <summary>An emoji.</summary>
+    public string Icon { get; set; } = "";
+    public int XpCost { get; set; }
+    /// <summary>Units left; null means unlimited.</summary>
+    public int? Stock { get; set; }
+    /// <summary>Archived awards stay for the history of redemptions but can't be redeemed.</summary>
+    public bool IsActive { get; set; } = true;
+}
+
+public class Redemption
+{
+    public int Id { get; set; }
+    public int EnrollmentId { get; set; }
+    public Enrollment? Enrollment { get; set; }
+    public int AwardId { get; set; }
+    public Award? Award { get; set; }
+    /// <summary>The award's cost when it was requested; later price changes don't alter it.</summary>
+    public int XpCost { get; set; }
+    public RedemptionStatus Status { get; set; }
+    public DateTimeOffset RequestedAt { get; set; }
+    public DateTimeOffset? ResolvedAt { get; set; }
+    /// <summary>Optional note from the lead.</summary>
+    public string? Note { get; set; }
 }

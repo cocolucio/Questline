@@ -12,7 +12,9 @@ public record QuestState(
     int ProgressPercent,
     bool IsGraduated,
     DateTimeOffset? GraduatedAt,
-    int? DaysTaken);
+    int? DaysTaken,
+    int AvailableXp,
+    bool AwardsEnabled);
 
 public record LevelState(Level Level, bool IsUnlocked, bool BadgeEarned, IReadOnlyList<MissionState> Missions);
 

@@ -46,6 +46,24 @@ public static class DemoSeeder
             riley.Progress.Add(Done(missions[i], now.AddDays(-30 + 1 + i)));
         riley.Progress[^1].CompletedAt = riley.GraduatedAt;
 
+        // Awards: Jamie (300 XP) can afford the coffee and the cap; Riley (1350 XP) got a cap and asked for a
+        // hoodie, leaving 100 XP. Stock already reflects both requests.
+        demo.AwardsEnabled = true;
+        var coffee = new Award { Name = "Coffee with the team", Icon = "☕", XpCost = 100, Description = "A coffee break with the team, on the company." };
+        var cap = new Award { Name = "Company cap", Icon = "🧢", XpCost = 250, Stock = 9, Description = "A cap with the company logo." };
+        var mug = new Award { Name = "Company mug", Icon = "🥤", XpCost = 400, Stock = 15, Description = "A mug for your desk." };
+        var hoodie = new Award { Name = "Company hoodie", Icon = "🧥", XpCost = 1000, Stock = 4, Description = "The warm one everybody wants." };
+        demo.Awards.AddRange([coffee, cap, mug, hoodie]);
+        riley.Redemptions.Add(new Redemption
+        {
+            Award = cap, XpCost = cap.XpCost, Status = RedemptionStatus.Delivered,
+            RequestedAt = now.AddDays(-15), ResolvedAt = now.AddDays(-14), Note = "Enjoy it!",
+        });
+        riley.Redemptions.Add(new Redemption
+        {
+            Award = hoodie, XpCost = hoodie.XpCost, Status = RedemptionStatus.Requested, RequestedAt = now.AddDays(-1),
+        });
+
         db.AddRange(template, demo, lead);
         db.AddRange(jamie, riley);
         db.SaveChanges();

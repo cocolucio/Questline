@@ -24,7 +24,7 @@ dotnet test
 | User        | Role     | State                                                                    |
 |-------------|----------|--------------------------------------------------------------------------|
 | Jamie Chen  | Newcomer | Mid-quest: level 1 done, level 2 in progress, one mission awaiting approval |
-| Riley Novak | Newcomer | Graduated                                                                |
+| Riley Novak | Newcomer | Graduated; one award delivered, one requested                            |
 | Sam Ortiz   | Buddy    | Buddy of both newcomers                                                  |
 | Morgan Lee  | Lead     | Owns the "Standard onboarding" template and the "Acme Storefront" demo project |
 
@@ -33,6 +33,8 @@ Your choice is kept per browser tab: reloading keeps it, a new tab asks again. U
 ## Reset the demo
 
 Stop the app, delete `src/Questline/questline.db` (and any `questline.db-*` files next to it) and run it again.
+
+The database is created from the model with `EnsureCreated`, without migrations, so an existing file never gets new tables or columns. A `questline.db` created before Awards was added must be deleted this way, or the app fails when it reads awards.
 
 ## GitHub
 

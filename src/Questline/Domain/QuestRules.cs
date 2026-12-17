@@ -2,7 +2,7 @@ namespace Questline.Domain;
 
 /// <summary>
 /// Unlock, XP, badge, progress and graduation rules. Pure functions over an enrollment
-/// loaded with Newcomer, Project.Levels.Missions and Progress.
+/// loaded with Newcomer, Project.Levels.Missions, Progress and Redemptions.
 /// </summary>
 public static class QuestRules
 {
@@ -92,6 +92,8 @@ public static class QuestRules
             ProgressPercent(enrollment),
             IsGraduated(enrollment),
             enrollment.GraduatedAt,
-            enrollment.GraduatedAt is { } graduatedAt ? DaysTaken(enrollment.StartedAt, graduatedAt) : null);
+            enrollment.GraduatedAt is { } graduatedAt ? DaysTaken(enrollment.StartedAt, graduatedAt) : null,
+            AwardRules.AvailableXp(enrollment),
+            enrollment.Project.AwardsEnabled);
     }
 }

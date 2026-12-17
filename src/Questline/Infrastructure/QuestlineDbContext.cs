@@ -13,6 +13,8 @@ public class QuestlineDbContext(DbContextOptions<QuestlineDbContext> options) : 
     public DbSet<User> Users => Set<User>();
     public DbSet<Enrollment> Enrollments => Set<Enrollment>();
     public DbSet<MissionProgress> MissionProgress => Set<MissionProgress>();
+    public DbSet<Award> Awards => Set<Award>();
+    public DbSet<Redemption> Redemptions => Set<Redemption>();
 
     protected override void ConfigureConventions(ModelConfigurationBuilder configurationBuilder)
     {
@@ -33,6 +35,7 @@ public class QuestlineDbContext(DbContextOptions<QuestlineDbContext> options) : 
             .Include(e => e.Newcomer)
             .Include(e => e.Project!).ThenInclude(p => p.Levels).ThenInclude(l => l.Missions)
             .Include(e => e.Progress)
+            .Include(e => e.Redemptions)
             .AsSplitQuery()
             .SingleOrDefaultAsync(e => e.Id == enrollmentId);
 }
