@@ -1,4 +1,3 @@
-using System.Collections.Concurrent;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Questline.Domain;
@@ -18,7 +17,7 @@ public class GitHubPollerTests : IClassFixture<QuestlineAppFactory>
         factory.ConfigureServices = services =>
         {
             services.AddSingleton<TimeProvider>(new FixedTimeProvider(Now));
-            services.AddSingleton<FakeGitHub>();
+            services.AddSingleton(new FakeGitHub(Repo));
             services.AddSingleton<IGitHubActivityService>(sp => sp.GetRequiredService<FakeGitHub>());
             services.Configure<GitHubOptions>(o => (o.Token, o.Repo) = ("test-token", Repo));
         };
@@ -142,20 +141,144 @@ public class GitHubPollerTests : IClassFixture<QuestlineAppFactory>
         Assert.Equal(MissionStatus.Completed, StatusOf(await StateAsync(enrollmentId), Only(levels, 3, ValidationType.AutoCommit)));
     }
 
-    public class FakeGitHub : IGitHubActivityService
+    [Fact]
+    public async Task Graduated_newcomer_is_not_checked()
     {
-        public ConcurrentDictionary<string, bool> Commits { get; } = new();
-        public ConcurrentDictionary<string, bool> MergedPrs { get; } = new();
-        public ConcurrentDictionary<string, bool> Failing { get; } = new();
-
-        public Task<bool> HasFirstCommitAsync(string repo, string username) => Check(Commits, repo, username);
-        public Task<bool> HasMergedPrAsync(string repo, string username) => Check(MergedPrs, repo, username);
-
-        private Task<bool> Check(ConcurrentDictionary<string, bool> found, string repo, string username)
+        var (enrollmentId, username, _) = await NewEnrollmentAsync(completedLevels: 2);
+        await using (var db = await Get<IDbContextFactory<QuestlineDbContext>>().CreateDbContextAsync())
         {
-            if (repo != Repo) throw new InvalidOperationException($"Unexpected repository {repo}.");
-            if (Failing.ContainsKey(username)) throw new HttpRequestException("GitHub is unreachable");
-            return Task.FromResult(found.ContainsKey(username));
+            (await db.Enrollments.FindAsync(enrollmentId))!.GraduatedAt = Now.AddDays(-1);
+            await db.SaveChangesAsync();
         }
+        Fake.Commits.TryAdd(username, true);
+        Fake.MergedPrs.TryAdd(username, true);
+        var before = await StateAsync(enrollmentId);
+
+        await RunCycleAsync();
+
+        Assert.Empty(Fake.CallsFor(username));
+        AssertUnchanged(before, await StateAsync(enrollmentId));
+    }
+
+    [Theory]
+    [InlineData(null)]
+    [InlineData("")]
+    public async Task Newcomer_without_a_github_username_is_not_checked(string? missingUsername)
+    {
+        var (enrollmentId, _, _) = await NewEnrollmentAsync(completedLevels: 3);
+        await using (var db = await Get<IDbContextFactory<QuestlineDbContext>>().CreateDbContextAsync())
+        {
+            var enrollment = await db.Enrollments.Include(e => e.Newcomer).SingleAsync(e => e.Id == enrollmentId);
+            enrollment.Newcomer!.GitHubUsername = missingUsername;
+            await db.SaveChangesAsync();
+        }
+        Fake.Commits.TryAdd("", true);
+        Fake.MergedPrs.TryAdd("", true);
+        var before = await StateAsync(enrollmentId);
+
+        await RunCycleAsync();
+
+        Assert.DoesNotContain(Fake.Calls, c => string.IsNullOrEmpty(c.Username));
+        AssertUnchanged(before, await StateAsync(enrollmentId));
+    }
+
+    [Fact]
+    public async Task Completed_github_mission_is_not_checked_again()
+    {
+        var (enrollmentId, username, _) = await NewEnrollmentAsync(completedLevels: 2);
+        Fake.Commits.TryAdd(username, true);
+        await RunCycleAsync();
+        var afterFirst = await StateAsync(enrollmentId);
+
+        await RunCycleAsync();
+
+        Assert.Single(Fake.CallsFor(username), c => c.Method == nameof(IGitHubActivityService.HasFirstCommitAsync));
+        Assert.Equal(afterFirst.TotalXp, (await StateAsync(enrollmentId)).TotalXp);
+    }
+
+    [Fact]
+    public async Task Commit_and_merged_pr_found_together_complete_one_level_per_cycle()
+    {
+        var (enrollmentId, username, levels) = await NewEnrollmentAsync(completedLevels: 2);
+        var commitMission = Only(levels, 3, ValidationType.AutoCommit);
+        var prMission = Only(levels, 4, ValidationType.AutoPr);
+        Fake.Commits.TryAdd(username, true);
+        Fake.MergedPrs.TryAdd(username, true);
+
+        await RunCycleAsync();
+
+        var afterFirst = await StateAsync(enrollmentId);
+        Assert.Equal(MissionStatus.Completed, StatusOf(afterFirst, commitMission));
+        Assert.Equal(MissionStatus.NotStarted, StatusOf(afterFirst, prMission));
+
+        await RunCycleAsync();
+
+        Assert.Equal(MissionStatus.Completed, StatusOf(await StateAsync(enrollmentId), prMission));
+    }
+
+    [Fact]
+    public async Task Github_mission_that_is_the_last_open_one_graduates_the_newcomer_at_the_current_time()
+    {
+        var username = $"dev-{Guid.NewGuid():N}";
+        var project = new Project
+        {
+            Name = $"GitHub last {Guid.NewGuid():N}",
+            Levels = Enumerable.Range(1, ProjectRules.LevelCount).Select(order => new Level
+            {
+                Order = order, Title = $"Level {order}", BadgeName = $"Badge {order}", BadgeIcon = "star",
+                Missions =
+                [
+                    new Mission
+                    {
+                        Order = 1, Title = $"Mission {order}", Xp = 10,
+                        ValidationType = order == ProjectRules.LevelCount ? ValidationType.AutoPr : ValidationType.Manual,
+                    },
+                ],
+            }).ToList(),
+        };
+        ProjectRules.EnsureLevels(project);
+        var enrollment = new Enrollment
+        {
+            Newcomer = new User { Name = "Test newcomer", Role = UserRole.Newcomer, GitHubUsername = username },
+            Project = project,
+            StartedAt = Now.AddDays(-2),
+        };
+        await using (var db = await Get<IDbContextFactory<QuestlineDbContext>>().CreateDbContextAsync())
+        {
+            db.Add(enrollment);
+            await db.SaveChangesAsync();
+        }
+        var completion = Get<MissionCompletionService>();
+        foreach (var mission in project.Levels.Where(l => l.Order < ProjectRules.LevelCount).SelectMany(l => l.Missions))
+            Assert.Equal(CompletionResult.Completed, await completion.CompleteAsync(enrollment.Id, mission.Id));
+        Fake.MergedPrs.TryAdd(username, true);
+
+        await RunCycleAsync();
+
+        await using var check = await Get<IDbContextFactory<QuestlineDbContext>>().CreateDbContextAsync();
+        Assert.Equal(Now, (await check.Enrollments.FindAsync(enrollment.Id))!.GraduatedAt);
+    }
+
+    [Fact]
+    public async Task Every_github_call_uses_the_configured_repository()
+    {
+        var (_, username, _) = await NewEnrollmentAsync(completedLevels: 2);
+        Fake.Commits.TryAdd(username, true);
+
+        await RunCycleAsync();
+        await RunCycleAsync();
+
+        Assert.Equal(
+            [nameof(IGitHubActivityService.HasFirstCommitAsync), nameof(IGitHubActivityService.HasMergedPrAsync)],
+            Fake.CallsFor(username).Select(c => c.Method));
+        Assert.All(Fake.Calls, c => Assert.Equal(Repo, c.Repo));
+    }
+
+    private static void AssertUnchanged(QuestState before, QuestState after)
+    {
+        Assert.Equal(before.TotalXp, after.TotalXp);
+        Assert.Equal(
+            before.Levels.SelectMany(l => l.Missions).Select(m => m.Status),
+            after.Levels.SelectMany(l => l.Missions).Select(m => m.Status));
     }
 }

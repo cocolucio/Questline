@@ -13,8 +13,8 @@ public class GitHubNotConfiguredTests : IClassFixture<QuestlineAppFactory>
     {
         factory.ConfigureServices = services =>
         {
-            services.AddSingleton<CountingGitHub>();
-            services.AddSingleton<IGitHubActivityService>(sp => sp.GetRequiredService<CountingGitHub>());
+            services.AddSingleton(new FakeGitHub("acme/storefront"));
+            services.AddSingleton<IGitHubActivityService>(sp => sp.GetRequiredService<FakeGitHub>());
             // Overrides a token a developer may have in user-secrets.
             services.Configure<GitHubOptions>(o => (o.Token, o.Repo) = (null, null));
         };
@@ -35,13 +35,6 @@ public class GitHubNotConfiguredTests : IClassFixture<QuestlineAppFactory>
 
         await _factory.Services.GetRequiredService<GitHubPoller>().RunCycleAsync();
 
-        Assert.Equal(0, _factory.Services.GetRequiredService<CountingGitHub>().Calls);
-    }
-
-    public class CountingGitHub : IGitHubActivityService
-    {
-        public int Calls;
-        public Task<bool> HasFirstCommitAsync(string repo, string username) { Interlocked.Increment(ref Calls); return Task.FromResult(true); }
-        public Task<bool> HasMergedPrAsync(string repo, string username) { Interlocked.Increment(ref Calls); return Task.FromResult(true); }
+        Assert.Empty(_factory.Services.GetRequiredService<FakeGitHub>().Calls);
     }
 }
