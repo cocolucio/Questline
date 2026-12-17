@@ -175,7 +175,7 @@ public class QuestMapTests : BunitContext
     }
 
     /// <summary>Returns the user the test chose instead of reading ProtectedSessionStorage.</summary>
-    private class ChosenUserService() : CurrentUserService(null!, null!)
+    private class ChosenUserService() : CurrentUserService(null!, null!, null!)
     {
         public User? User { get; set; }
         public override Task<User?> GetAsync() => Task.FromResult(User);

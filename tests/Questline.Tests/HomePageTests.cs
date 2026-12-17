@@ -19,7 +19,7 @@ public class HomePageTests : BunitContext
         JSInterop.Mode = JSRuntimeMode.Loose;
         Services.AddMudServices();
         Services.AddDbContextFactory<QuestlineDbContext>(o => o.UseSqlite($"Data Source={_dbPath}"));
-        Services.AddSingleton(new CurrentUserService(null!, null!));
+        Services.AddSingleton(new CurrentUserService(null!, null!, null!));
 
         using var db = Services.GetRequiredService<IDbContextFactory<QuestlineDbContext>>().CreateDbContext();
         DemoSeeder.EnsureSeeded(db, TimeProvider.System);

@@ -1,3 +1,5 @@
+using System.Security.Cryptography;
+using System.Text.Json;
 using Microsoft.AspNetCore.Components.Server.ProtectedBrowserStorage;
 using Microsoft.EntityFrameworkCore;
 using Questline.Domain;
@@ -9,7 +11,8 @@ namespace Questline.Components.Shared;
 /// The user chosen in the picker, kept in ProtectedSessionStorage (per browser tab).
 /// Scoped per circuit; needs JS interop, so prerendering is off.
 /// </summary>
-public class CurrentUserService(ProtectedSessionStorage storage, IDbContextFactory<QuestlineDbContext> dbFactory)
+public class CurrentUserService(ProtectedSessionStorage storage, IDbContextFactory<QuestlineDbContext> dbFactory,
+    ILogger<CurrentUserService> logger)
 {
     private const string Key = "questline-user-id";
     private Task<User?>? _user;
@@ -34,7 +37,18 @@ public class CurrentUserService(ProtectedSessionStorage storage, IDbContextFacto
 
     private async Task<User?> LoadAsync()
     {
-        var stored = await storage.GetAsync<int>(Key);
+        ProtectedBrowserStorageResult<int> stored;
+        try
+        {
+            stored = await storage.GetAsync<int>(Key);
+        }
+        catch (Exception e) when (e is CryptographicException or FormatException or JsonException)
+        {
+            // Data protection keys are not persisted, so a tab's value from before a restart can't be read.
+            logger.LogWarning(e, "Could not read the saved user; treating it as no user chosen");
+            await storage.DeleteAsync(Key);
+            return null;
+        }
         if (!stored.Success) return null;
         await using var db = await dbFactory.CreateDbContextAsync();
         return await db.Users.FindAsync(stored.Value);

@@ -122,7 +122,7 @@ public class ProjectEditorPageTests : BunitContext, IAsyncLifetime
         Assert.Equal(quiz.Id, editor.Instance.Mission?.Id ?? editor.Instance.MissionId);
     }
 
-    private class LeadUserService() : CurrentUserService(null!, null!)
+    private class LeadUserService() : CurrentUserService(null!, null!, null!)
     {
         public override Task<User?> GetAsync() => Task.FromResult<User?>(new User { Name = "Lead", Role = UserRole.Lead });
     }
