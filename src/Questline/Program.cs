@@ -32,6 +32,7 @@ else
     builder.Services.AddSingleton<IGitHubActivityService, NotConfiguredGitHubActivityService>();
 builder.Services.AddSingleton<GitHubPoller>();
 builder.Services.AddHostedService(sp => sp.GetRequiredService<GitHubPoller>());
+builder.Services.AddHealthChecks();
 
 var app = builder.Build();
 
@@ -54,6 +55,7 @@ app.UseHttpsRedirection();
 app.UseAntiforgery();
 
 app.MapStaticAssets();
+app.MapHealthChecks("/healthz");
 app.MapRazorComponents<App>()
     .AddInteractiveServerRenderMode();
 

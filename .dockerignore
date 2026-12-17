@@ -1,0 +1,4 @@
+**/bin/
+**/obj/
+**/questline.db*
+.git/

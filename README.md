@@ -82,6 +82,27 @@ The token only needs read access to the repository's contents (commits) and pull
 
 If the token or the repository is missing, the app still runs but makes no GitHub calls (unauthenticated calls are limited to 60 per hour). Auto missions then show "GitHub not configured" and never complete. A newcomer with no GitHub username sees "Ask your lead to set your GitHub username". Errors from GitHub (rate limit, network, unknown repository, invalid token) are logged with the repository and username, and the next check goes on.
 
+## Deploy to Render
+
+The repository includes a `Dockerfile` and a `render.yaml` Blueprint for one free Render web service. It is built with Docker, redeployed on every push to `main` and health-checked at `/healthz`.
+
+1. Sign in to [Render](https://render.com) with GitHub and give it access to this repository.
+2. Choose **New > Blueprint**, select the repository and apply `render.yaml`. Or create a **Web Service** by hand: pick the repository, Docker runtime, the **Free** instance type, branch `main` and health check path `/healthz`.
+3. Open the `onrender.com` URL once the first deploy finishes.
+
+What to expect on the free tier:
+
+- **Sleep**: the instance sleeps after 15 minutes without traffic. The next visit wakes it, which takes about 30–60 seconds.
+- **Data resets**: the disk is not kept. The SQLite database is recreated and reseeded with the demo data on every restart and deploy, so changes made in the demo do not last.
+- **No login**: anyone with the link can pick any user, including the lead.
+
+To make the GitHub missions work, open the service in Render, go to **Environment** and add two secret environment variables. Never commit them to the repository or put them in `render.yaml`:
+
+- `GitHub__Token`: a GitHub personal access token (see [Token permissions](#token-permissions)).
+- `GitHub__Repo`: the repository to watch, as `owner/name`.
+
+Saving them redeploys the service. Without them, auto missions show "GitHub not configured".
+
 ## Layout
 
 - `src/Questline/Domain`: entities and the quest rules (unlocking, XP, badges, progress, graduation). Pure C#, no UI and no EF.
