@@ -7,6 +7,11 @@
 
 <PageTitle>Questline</PageTitle>
 
+<MudAlert Severity="Severity.Info" Class="mb-6" data-testid="demo-banner">
+    This is a demo, so there is no login: pick any user below to play as them. Demo data may be reset when the server restarts.
+    GitHub auto missions show "not configured" on this demo, and all users are fictional.
+</MudAlert>
+
 <MudText Typo="Typo.h3" Align="Align.Center" GutterBottom="true">Choose your adventurer</MudText>
 
 @if (_role is null)
@@ -19,10 +24,20 @@
                 <MudPaper Class="pa-6 cursor-pointer" Elevation="4" Style="text-align:center" @onclick="() => _role = role">
                     <MudText Typo="Typo.h2">@RoleIcon(role)</MudText>
                     <MudText Typo="Typo.h5">@role</MudText>
+                    <MudText Typo="Typo.body2" data-testid="role-description">@RoleDescription(role)</MudText>
                 </MudPaper>
             </MudItem>
         }
     </MudGrid>
+    <MudPaper Class="pa-6 mt-8" Elevation="1" data-testid="walkthrough">
+        <MudText Typo="Typo.h6" GutterBottom="true">Try it</MudText>
+        <ol>
+            <li>Open <b>Buddy</b>, pick <b>Sam Ortiz</b> and approve Jamie Chen's "Architecture walkthrough" mission.</li>
+            <li>Click <b>Switch</b> in the header and become <b>Jamie Chen</b> (Newcomer): the quest map shows the new XP and progress.</li>
+            <li>Switch to <b>Riley Novak</b> (Newcomer) to see a finished quest and open the graduation card.</li>
+            <li>Switch to <b>Morgan Lee</b> (Lead) to browse the "Acme Storefront" project, edit its missions and enroll newcomers.</li>
+        </ol>
+    </MudPaper>
 }
 else
 {
@@ -59,6 +74,13 @@ else
             _ => "/projects",
         });
     }
+
+    private static string RoleDescription(UserRole role) => role switch
+    {
+        UserRole.Newcomer => "Follows the quest map and completes missions.",
+        UserRole.Buddy => "Reviews and approves manual missions.",
+        _ => "Creates projects, edits missions and enrolls newcomers.",
+    };
 
     private static string RoleIcon(UserRole role) => role switch
     {
