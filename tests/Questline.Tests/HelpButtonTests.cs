@@ -1,10 +1,13 @@
 using Bunit;
 using Microsoft.AspNetCore.Components;
+using Microsoft.Data.Sqlite;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using MudBlazor.Services;
 using Questline.Components.Layout;
 using Questline.Components.Shared;
 using Questline.Domain;
+using Questline.Infrastructure;
 
 namespace Questline.Tests;
 
@@ -12,16 +15,27 @@ namespace Questline.Tests;
 public class HelpButtonTests : BunitContext, IAsyncLifetime
 {
     private readonly ChosenUserService _currentUser = new();
+    // MainLayout looks up a newcomer's enrollment for the Awards button; an empty in-memory database is enough.
+    private readonly SqliteConnection _connection = new("Data Source=:memory:");
 
     public HelpButtonTests()
     {
         JSInterop.Mode = JSRuntimeMode.Loose;
         Services.AddMudServices();
         Services.AddSingleton<CurrentUserService>(_currentUser);
+        _connection.Open();
+        Services.AddDbContextFactory<QuestlineDbContext>(o => o.UseSqlite(_connection));
+        using var db = Services.GetRequiredService<IDbContextFactory<QuestlineDbContext>>().CreateDbContext();
+        db.Database.EnsureCreated();
     }
 
     public Task InitializeAsync() => Task.CompletedTask;
-    Task IAsyncLifetime.DisposeAsync() => DisposeAsync().AsTask();
+
+    async Task IAsyncLifetime.DisposeAsync()
+    {
+        await DisposeAsync();
+        await _connection.DisposeAsync();
+    }
 
     private string HelpHref()
     {

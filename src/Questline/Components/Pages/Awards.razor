@@ -1,0 +1,143 @@
+@page "/awards"
+@inherits ProgressAwareComponentBase
+@using Microsoft.EntityFrameworkCore
+@using Questline.Infrastructure
+@inject IDbContextFactory<QuestlineDbContext> DbFactory
+@inject CurrentUserService CurrentUser
+@inject AwardService AwardService
+
+<PageTitle>Awards</PageTitle>
+
+<RoleGuard Role="UserRole.Newcomer" Context="user">
+    <MudText Typo="Typo.h4" GutterBottom="true">Awards</MudText>
+    @if (_shop is null || !_shop.AwardsEnabled)
+    {
+        <MudAlert Severity="Severity.Info" data-testid="awards-off">Awards is not available for your project.</MudAlert>
+    }
+    else
+    {
+        <MudText Typo="Typo.h6" Class="mb-4" data-testid="balance">
+            ⭐ @_shop.TotalXp XP · <strong>@_shop.AvailableXp to spend</strong>
+        </MudText>
+        @if (_error is not null)
+        {
+            <MudAlert Severity="Severity.Error" Class="mb-4" data-testid="error">@_error</MudAlert>
+        }
+
+        <MudGrid>
+            @foreach (var offer in _shop.Awards)
+            {
+                var award = offer.Award;
+                <MudItem xs="12" sm="6" md="4">
+                    <MudPaper Class="pa-4" Outlined="true" data-testid="@($"award-{award.Id}")">
+                        <MudText Typo="Typo.h5">@award.Icon @award.Name</MudText>
+                        <MudText Typo="Typo.body2" Class="my-2">@award.Description</MudText>
+                        <MudText Typo="Typo.subtitle1"><strong>@award.XpCost XP</strong></MudText>
+                        <MudText Typo="Typo.caption" data-testid="stock">@(award.Stock is { } stock ? $"{stock} left" : "Unlimited")</MudText>
+                        @if (_confirming == award.Id)
+                        {
+                            <MudAlert Severity="Severity.Warning" Class="my-2" data-testid="confirm">
+                                Redeem @award.Name for @award.XpCost XP? You'll have @(_shop.AvailableXp - award.XpCost) XP left to spend.
+                            </MudAlert>
+                            <MudStack Row="true">
+                                <MudButton Variant="Variant.Filled" Color="Color.Primary" OnClick="() => RedeemAsync(award.Id)"
+                                           data-testid="confirm-redeem">Confirm</MudButton>
+                                <MudButton OnClick="() => _confirming = null">Cancel</MudButton>
+                            </MudStack>
+                        }
+                        else
+                        {
+                            <MudButton Variant="Variant.Filled" Color="Color.Primary" Class="mt-2" Disabled="!offer.CanRedeem"
+                                       OnClick="() => _confirming = award.Id" data-testid="redeem">Redeem</MudButton>
+                            @if (!offer.CanRedeem)
+                            {
+                                <MudText Typo="Typo.caption" Color="Color.Warning" Class="d-block mt-1" data-testid="reason">@offer.Reason</MudText>
+                            }
+                        }
+                    </MudPaper>
+                </MudItem>
+            }
+        </MudGrid>
+
+        <MudText Typo="Typo.h5" Class="mt-8 mb-2">My requests</MudText>
+        @if (_shop.Redemptions.Count == 0)
+        {
+            <MudText Typo="Typo.body2">You haven't redeemed any award yet.</MudText>
+        }
+        else
+        {
+            <MudSimpleTable Dense="true" data-testid="my-requests">
+                <thead><tr><th>Award</th><th>Cost</th><th>Requested</th><th>Status</th></tr></thead>
+                <tbody>
+                    @foreach (var redemption in _shop.Redemptions)
+                    {
+                        <tr data-testid="request-@redemption.Id">
+                            <td>@redemption.Award!.Icon @redemption.Award.Name</td>
+                            <td>@redemption.XpCost XP</td>
+                            <td>@redemption.RequestedAt.ToLocalTime().ToString("d MMM yyyy")</td>
+                            <td data-testid="status">
+                                @StatusLabel(redemption.Status)
+                                @if (redemption.Note is not null)
+                                {
+                                    <span>: @redemption.Note</span>
+                                }
+                            </td>
+                        </tr>
+                    }
+                </tbody>
+            </MudSimpleTable>
+        }
+    }
+</RoleGuard>
+
+@code {
+    private int? _enrollmentId;
+    private AwardShop? _shop;
+    private int? _confirming;
+    private string? _error;
+    private int _latestLoad;
+
+    protected override async Task OnInitializedAsync()
+    {
+        var user = await CurrentUser.GetAsync();
+        if (user?.Role != UserRole.Newcomer) return;
+        await using var db = await DbFactory.CreateDbContextAsync();
+        _enrollmentId = await db.Enrollments.Where(e => e.NewcomerId == user.Id)
+            .OrderByDescending(e => e.StartedAt).Select(e => (int?)e.Id).FirstOrDefaultAsync();
+        await LoadAsync();
+    }
+
+    protected override Task OnProgressChangedAsync(int enrollmentId) =>
+        enrollmentId == _enrollmentId ? LoadAsync() : Task.CompletedTask;
+
+    private async Task LoadAsync()
+    {
+        if (_enrollmentId is not { } id) return;
+        // Notifications can overlap; an older load finishing last must not overwrite a newer one.
+        var load = ++_latestLoad;
+        var shop = await AwardService.GetShopAsync(id);
+        if (load == _latestLoad) _shop = shop;
+    }
+
+    private async Task RedeemAsync(int awardId)
+    {
+        _confirming = null;
+        try
+        {
+            await AwardService.RedeemAsync(_enrollmentId!.Value, awardId);
+            _error = null;
+        }
+        catch (RuleViolationException e)
+        {
+            _error = e.Message;
+        }
+        await LoadAsync();
+    }
+
+    private static string StatusLabel(RedemptionStatus status) => status switch
+    {
+        RedemptionStatus.Requested => "⏳ Requested",
+        RedemptionStatus.Delivered => "✔ Delivered",
+        _ => "✖ Rejected (refunded)",
+    };
+}

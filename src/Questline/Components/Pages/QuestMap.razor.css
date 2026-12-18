@@ -201,3 +201,7 @@ a.mission:hover {
     from { box-shadow: 0 0 8px rgba(251, 191, 36, 0.4); }
     to { box-shadow: 0 0 24px rgba(251, 191, 36, 0.9); }
 }
+
+.available-xp a {
+    color: inherit;
+}
