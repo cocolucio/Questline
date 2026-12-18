@@ -1,0 +1,140 @@
+@page "/requests"
+@inherits ProgressAwareComponentBase
+@using Questline.Infrastructure
+@inject ProjectEditorService Editor
+@inject AwardService Awards
+
+<PageTitle>Requests</PageTitle>
+
+<RoleGuard Role="UserRole.Lead" Context="user">
+    <MudText Typo="Typo.h4" GutterBottom="true">Award requests</MudText>
+    <MudSelect T="int?" Value="ProjectId" ValueChanged="SelectProjectAsync" Label="Project" Class="mb-4" Style="max-width:24rem"
+               data-testid="project">
+        @foreach (var project in _projects)
+        {
+            <MudSelectItem T="int?" Value="project.Id">@project.Name</MudSelectItem>
+        }
+    </MudSelect>
+
+    @if (_error is not null)
+    {
+        <MudAlert Severity="Severity.Error" Class="mb-2" data-testid="error">@_error</MudAlert>
+    }
+
+    @if (_pending.Count == 0)
+    {
+        <MudAlert Severity="Severity.Info" data-testid="no-requests">No award requests are waiting.</MudAlert>
+    }
+    else
+    {
+        <MudTable Items="_pending" Dense="true" Elevation="0" data-testid="pending">
+            <HeaderContent>
+                <MudTh>Newcomer</MudTh>
+                <MudTh>Award</MudTh>
+                <MudTh>Cost</MudTh>
+                <MudTh>Requested</MudTh>
+                <MudTh>Note</MudTh>
+                <MudTh></MudTh>
+            </HeaderContent>
+            <RowTemplate>
+                <MudTd data-testid="request-newcomer">@context.Enrollment!.Newcomer!.Name</MudTd>
+                <MudTd data-testid="request-award">
+                    @context.Award!.Icon @context.Award.Name
+                    @if (!context.Award.IsActive)
+                    {
+                        <MudChip T="string" Size="Size.Small" data-testid="archived">Archived</MudChip>
+                    }
+                </MudTd>
+                <MudTd>@context.XpCost XP</MudTd>
+                <MudTd>@context.RequestedAt.ToLocalTime().ToString("g")</MudTd>
+                <MudTd>
+                    <MudTextField T="string" Value="_notes.GetValueOrDefault(context.Id)" ValueChanged="v => _notes[context.Id] = v"
+                                  Placeholder="Optional" Immediate="true" data-testid="request-note" />
+                </MudTd>
+                <MudTd>
+                    <MudButton Color="Color.Success" Variant="Variant.Filled" data-testid="deliver"
+                               OnClick="() => ResolveAsync(context, Awards.DeliverAsync)">Delivered</MudButton>
+                    <MudButton Color="Color.Error" Variant="Variant.Text" data-testid="reject"
+                               OnClick="() => ResolveAsync(context, Awards.RejectAsync)">Reject</MudButton>
+                </MudTd>
+            </RowTemplate>
+        </MudTable>
+    }
+
+    <MudText Typo="Typo.h5" Class="mt-8" GutterBottom="true">History</MudText>
+    <MudTable Items="_history" Dense="true" Elevation="0" data-testid="history">
+        <HeaderContent>
+            <MudTh>Newcomer</MudTh>
+            <MudTh>Award</MudTh>
+            <MudTh>Cost</MudTh>
+            <MudTh>Requested</MudTh>
+            <MudTh>Status</MudTh>
+            <MudTh>Resolved</MudTh>
+            <MudTh>Note</MudTh>
+        </HeaderContent>
+        <RowTemplate>
+            <MudTd>@context.Enrollment!.Newcomer!.Name</MudTd>
+            <MudTd>@context.Award!.Icon @context.Award.Name</MudTd>
+            <MudTd>@context.XpCost XP</MudTd>
+            <MudTd>@context.RequestedAt.ToLocalTime().ToString("g")</MudTd>
+            <MudTd data-testid="history-status">@context.Status</MudTd>
+            <MudTd>@context.ResolvedAt?.ToLocalTime().ToString("g")</MudTd>
+            <MudTd data-testid="history-note">@context.Note</MudTd>
+        </RowTemplate>
+    </MudTable>
+</RoleGuard>
+
+@code {
+    /// <summary>The project whose requests are shown; the first project when not given.</summary>
+    [SupplyParameterFromQuery(Name = "project")] public int? ProjectId { get; set; }
+
+    private List<Project> _projects = [];
+    private List<Redemption> _pending = [];
+    private List<Redemption> _history = [];
+    private readonly Dictionary<int, string?> _notes = [];
+    private string? _error;
+    private int _latestLoad;
+
+    protected override async Task OnInitializedAsync()
+    {
+        _projects = (await Editor.ListAsync()).Where(p => !p.IsTemplate).ToList();
+        ProjectId ??= _projects.FirstOrDefault()?.Id;
+        await LoadAsync();
+    }
+
+    // A newcomer's new request, or another lead's resolution, shows up without a reload.
+    protected override Task OnProgressChangedAsync(int enrollmentId) => LoadAsync();
+
+    private async Task SelectProjectAsync(int? projectId)
+    {
+        ProjectId = projectId;
+        _error = null;
+        await LoadAsync();
+    }
+
+    private async Task LoadAsync()
+    {
+        if (ProjectId is null) return;
+        // Notifications can overlap; an older load finishing last must not overwrite a newer one.
+        var load = ++_latestLoad;
+        var redemptions = await Awards.ListRedemptionsAsync(ProjectId.Value, null);
+        if (load != _latestLoad) return;
+        _pending = redemptions.Where(r => r.Status == RedemptionStatus.Requested).ToList();
+        _history = redemptions.Where(r => r.Status != RedemptionStatus.Requested).OrderByDescending(r => r.ResolvedAt).ToList();
+    }
+
+    private async Task ResolveAsync(Redemption redemption, Func<int, string?, Task> resolve)
+    {
+        try
+        {
+            await resolve(redemption.Id, _notes.GetValueOrDefault(redemption.Id));
+            _notes.Remove(redemption.Id);
+            _error = null;
+        }
+        catch (RuleViolationException e)
+        {
+            _error = e.Message;
+        }
+        await LoadAsync();
+    }
+}
