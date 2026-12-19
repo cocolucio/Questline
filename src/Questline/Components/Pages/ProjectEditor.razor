@@ -48,7 +48,10 @@
                         else
                         {
                             <MudStack Row="true" AlignItems="AlignItems.Center" Spacing="1">
-                                <MudText Style="flex:1"><strong>@mission.Order. @mission.Title</strong> · @mission.Xp XP · @TypeLabel(mission.ValidationType)</MudText>
+                                <MudText Style="flex:1"><strong>@mission.Order. @mission.Title</strong> · @mission.Xp XP · @TypeLabel(mission.ValidationType)@if (_project.DueDatesEnabled && mission.DueDays is { } days)
+                                    {
+                                        <span data-testid="mission-due"> · due day @days</span>
+                                    }</MudText>
                                 <MudIconButton Icon="@Icons.Material.Filled.ArrowUpward" Size="Size.Small" aria-label="Move up"
                                                OnClick="() => RunAsync(level.Id, () => Editor.MoveMissionAsync(mission.Id, -1))" />
                                 <MudIconButton Icon="@Icons.Material.Filled.ArrowDownward" Size="Size.Small" aria-label="Move down"
@@ -127,6 +130,29 @@
             }
         </MudPaper>
 
+        <MudText Typo="Typo.h5" Class="mt-8" GutterBottom="true">Due dates</MudText>
+        <MudPaper Class="pa-4 mb-4" Outlined="true" data-testid="due-dates">
+            @* The key rebuilds the switch from the saved value when the confirmation opens or is cancelled. *@
+            <MudSwitch @key="_confirmDueDatesOff" T="bool" Value="_project.DueDatesEnabled" ValueChanged="SetDueDatesEnabledAsync" Label="Due dates on" Color="Color.Primary"
+                       data-testid="due-dates-enabled" />
+            <MudText Typo="Typo.body2">
+                Each mission can be due N days after a newcomer starts. Early earns up to +25% XP, late down to −50%.
+            </MudText>
+            @if (_confirmDueDatesOff)
+            {
+                <MudAlert Severity="Severity.Warning" Class="mt-1" data-testid="confirm-due-dates-off">
+                    Deadlines are kept but hidden, and every mission goes back to its base XP for every newcomer.
+                    <MudButton Color="Color.Error" Size="Size.Small" data-testid="confirm-due-dates-off-yes"
+                               OnClick="() => RunAsync(DueDatesErrorId, () => Editor.SetDueDatesEnabledAsync(ProjectId, false))">Turn off</MudButton>
+                    <MudButton Size="Size.Small" data-testid="confirm-due-dates-off-cancel" OnClick="() => _confirmDueDatesOff = false">Cancel</MudButton>
+                </MudAlert>
+            }
+            @if (_errorLevelId == DueDatesErrorId)
+            {
+                <MudAlert Severity="Severity.Error" Class="mt-2" data-testid="error">@_error</MudAlert>
+            }
+        </MudPaper>
+
         @* Templates have no newcomers, so Awards mean nothing there. *@
         @if (!_project.IsTemplate)
         {
@@ -183,6 +209,7 @@
 @code {
     private const int EnrollmentErrorId = -1;
     private const int AwardsErrorId = -2;
+    private const int DueDatesErrorId = -3;
 
     [Parameter] public int ProjectId { get; set; }
 
@@ -191,7 +218,7 @@
     private List<User> _newcomers = [];
     private List<User> _buddies = [];
 
-    /// <summary>Where the last refusal is shown: a level id, EnrollmentErrorId or AwardsErrorId.</summary>
+    /// <summary>Where the last refusal is shown: a level id, EnrollmentErrorId, AwardsErrorId or DueDatesErrorId.</summary>
     private int? _errorLevelId;
     private string? _error;
 
@@ -208,6 +235,7 @@
 
     private List<Award> _awards = [];
     private bool _confirmAwardsOff;
+    private bool _confirmDueDatesOff;
     private int? _editingAwardId; // 0 while adding
     private AwardDraft _awardDraft = new();
 
@@ -234,6 +262,7 @@
             _editingLevelId = null;
             _confirmDelete = null;
             _confirmAwardsOff = false;
+            _confirmDueDatesOff = false;
             _editingAwardId = null;
             await ReloadAsync();
         }
@@ -278,6 +307,14 @@
     {
         if (enabled) return RunAsync(AwardsErrorId, () => Awards.SetAwardsEnabledAsync(ProjectId, true));
         _confirmAwardsOff = true;
+        return Task.CompletedTask;
+    }
+
+    /// <summary>Turning due dates off asks first; missions keep their DueDays.</summary>
+    private Task SetDueDatesEnabledAsync(bool enabled)
+    {
+        if (enabled) return RunAsync(DueDatesErrorId, () => Editor.SetDueDatesEnabledAsync(ProjectId, true));
+        _confirmDueDatesOff = true;
         return Task.CompletedTask;
     }
 
@@ -356,6 +393,12 @@
                         <MudSelectItem T="ValidationType" Value="type">@TypeLabel(type)</MudSelectItem>
                     }
                 </MudSelect>
+                @if (_project!.DueDatesEnabled)
+                {
+                    @* Hidden while off; the draft still carries the stored value, so saving keeps it. *@
+                    <MudNumericField T="int?" @bind-Value="_draft.DueDays" Label="Due N days after start" Placeholder="No deadline" Style="max-width:12rem"
+                                     data-testid="mission-due-days" />
+                }
             </MudStack>
             <MudTextField @bind-Value="_draft.Description" Label="Description" Lines="2" data-testid="mission-description" />
             <MudStack Row="true" Spacing="1">
