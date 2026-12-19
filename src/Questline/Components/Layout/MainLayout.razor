@@ -1,7 +1,10 @@
 @inherits LayoutComponentBase
 @implements IDisposable
+@using Microsoft.EntityFrameworkCore
+@using Questline.Infrastructure
 @inject CurrentUserService CurrentUser
 @inject NavigationManager Navigation
+@inject IDbContextFactory<QuestlineDbContext> DbFactory
 
 <MudThemeProvider Theme="QuestlineTheme.Theme" IsDarkMode="true" />
 <MudPopoverProvider />
@@ -18,6 +21,10 @@
                 {
                     case UserRole.Newcomer:
                         <MudButton Href="/quest" Color="Color.Inherit" StartIcon="@Icons.Material.Filled.Map">Quest map</MudButton>
+                        @if (_awardsEnabled)
+                        {
+                            <MudButton Href="/awards" Color="Color.Inherit" StartIcon="@Icons.Material.Filled.Redeem" data-testid="awards-nav">Awards</MudButton>
+                        }
                         break;
                     case UserRole.Buddy:
                         <MudButton Href="/approvals" Color="Color.Inherit" StartIcon="@Icons.Material.Filled.FactCheck">Approvals</MudButton>
@@ -54,6 +61,7 @@
 
 @code {
     private User? _user;
+    private bool _awardsEnabled;
 
     // /help is static and can't read the chosen user, so the role travels in the query string.
     private string HelpUrl => _user is null ? "/help" : $"/help?role={RoleInfo.Anchor(_user.Role)}#{RoleInfo.Anchor(_user.Role)}";
@@ -61,13 +69,23 @@
     protected override async Task OnInitializedAsync()
     {
         CurrentUser.Changed += OnUserChanged;
-        _user = await CurrentUser.GetAsync();
+        await LoadUserAsync();
     }
 
     private async void OnUserChanged()
     {
-        _user = await CurrentUser.GetAsync();
+        await LoadUserAsync();
         await InvokeAsync(StateHasChanged);
+    }
+
+    private async Task LoadUserAsync()
+    {
+        _user = await CurrentUser.GetAsync();
+        _awardsEnabled = false;
+        if (_user?.Role != UserRole.Newcomer) return;
+        await using var db = await DbFactory.CreateDbContextAsync();
+        _awardsEnabled = await db.Enrollments.Where(e => e.NewcomerId == _user.Id)
+            .OrderByDescending(e => e.StartedAt).Select(e => e.Project!.AwardsEnabled).FirstOrDefaultAsync();
     }
 
     private async Task SwitchAsync()

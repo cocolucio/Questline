@@ -25,7 +25,13 @@
             }
 
             <header class="quest-header">
-                <div class="xp" data-testid="total-xp">⭐ <strong>@_state.TotalXp</strong> XP</div>
+                <div class="xp">
+                    <span data-testid="total-xp">⭐ <strong>@_state.TotalXp</strong> XP</span>
+                    @if (_state.AwardsEnabled)
+                    {
+                        <span class="available-xp" data-testid="available-xp"> · <a href="/awards">@_state.AvailableXp to spend</a></span>
+                    }
+                </div>
                 <div class="progress" role="progressbar" aria-valuenow="@_state.ProgressPercent" aria-valuemin="0" aria-valuemax="100">
                     <div class="progress-fill" style="width:@(_state.ProgressPercent)%"></div>
                     <span class="progress-label" data-testid="progress-percent">@_state.ProgressPercent%</span>

@@ -149,6 +149,35 @@ public class QuestMapTests : BunitContext
     }
 
     [Fact]
+    public async Task With_awards_on_the_header_shows_the_xp_to_spend_beside_total_xp()
+    {
+        var (_, state) = await ChooseAsync("Riley Novak");
+        var cut = RenderLoaded();
+
+        Assert.True(state.AwardsEnabled);
+        Assert.Equal(100, state.AvailableXp);
+        Assert.Contains($"{state.TotalXp} XP", cut.Find("[data-testid=total-xp]").TextContent);
+        Assert.Contains("100 to spend", cut.Find("[data-testid=available-xp]").TextContent);
+    }
+
+    [Fact]
+    public async Task With_awards_off_the_header_shows_only_total_xp()
+    {
+        await using (var db = Db())
+        {
+            var demo = await db.Projects.SingleAsync(p => p.Name == DemoSeeder.DemoProjectName);
+            demo.AwardsEnabled = false;
+            await db.SaveChangesAsync();
+        }
+        var (_, state) = await ChooseAsync("Riley Novak");
+        var cut = RenderLoaded();
+
+        Assert.Contains($"{state.TotalXp} XP", cut.Find("[data-testid=total-xp]").TextContent);
+        Assert.Empty(cut.FindAll("[data-testid=available-xp]"));
+        Assert.DoesNotContain("to spend", cut.Markup);
+    }
+
+    [Fact]
     public async Task Graduated_newcomer_sees_a_link_to_their_graduation_card()
     {
         var (enrollmentId, _) = await ChooseAsync("Riley Novak");

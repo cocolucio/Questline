@@ -45,6 +45,20 @@ public class HelpPageTests(QuestlineAppFactory factory) : IClassFixture<Questlin
     }
 
     [Fact]
+    public async Task Explains_awards_in_the_xp_section_with_the_cost_range_from_the_rules()
+    {
+        var html = await GetHelpAsync("/help");
+
+        var section = html[html.IndexOf("id=\"xp-badges-graduation\"")..html.IndexOf("id=\"demo\"")];
+        Assert.Contains("id=\"awards\"", section);
+        Assert.Matches($"data-testid=\"award-min-cost\"[^>]*>{AwardRules.MinCost}<", section);
+        Assert.Matches($"data-testid=\"award-max-cost\"[^>]*>{AwardRules.MaxCost}<", section);
+        Assert.Contains("Awards are optional", section);
+        Assert.Contains("lower the total XP", section);
+        Assert.Contains("rejects it and the XP is refunded", section);
+    }
+
+    [Fact]
     public async Task Lists_the_four_mission_types()
     {
         var html = await GetHelpAsync("/help");
