@@ -22,7 +22,7 @@ public class HelpPageTests(QuestlineAppFactory factory) : IClassFixture<Questlin
     {
         var html = await GetHelpAsync("/help");
 
-        foreach (var anchor in new[] { "about", "roles", "newcomer", "buddy", "lead", "levels", "missions", "xp-badges-graduation", "demo" })
+        foreach (var anchor in new[] { "about", "roles", "newcomer", "buddy", "lead", "levels", "missions", "xp-badges-graduation", "due-dates", "demo" })
             Assert.Contains($"id=\"{anchor}\"", html);
         foreach (var role in Enum.GetValues<UserRole>())
             Assert.Contains(System.Net.WebUtility.HtmlEncode(Components.Shared.RoleInfo.Description(role)), html);
@@ -56,6 +56,22 @@ public class HelpPageTests(QuestlineAppFactory factory) : IClassFixture<Questlin
         Assert.Contains("Awards are optional", section);
         Assert.Contains("lower the total XP", section);
         Assert.Contains("rejects it and the XP is refunded", section);
+    }
+
+    [Fact]
+    public async Task Explains_due_dates_with_the_percentages_from_the_rules()
+    {
+        var html = await GetHelpAsync("/help");
+
+        var section = html[html.IndexOf("id=\"due-dates\"")..html.IndexOf("id=\"demo\"")];
+        Assert.Matches($"data-testid=\"early-bonus-per-day\"[^>]*>{QuestRules.EarlyBonusPercentPerDay}<", section);
+        Assert.Matches($"data-testid=\"max-early-bonus\"[^>]*>{QuestRules.MaxEarlyBonusPercent}<", section);
+        Assert.Matches($"data-testid=\"late-penalty-per-day\"[^>]*>{QuestRules.LatePenaltyPercentPerDay}<", section);
+        Assert.Matches($"data-testid=\"max-late-penalty\"[^>]*>{QuestRules.MaxLatePenaltyPercent}<", section);
+        Assert.Matches($"data-testid=\"min-due-days\"[^>]*>{ProjectRules.MinDueDays}<", section);
+        Assert.Matches($"data-testid=\"max-due-days\"[^>]*>{ProjectRules.MaxDueDays}<", section);
+        Assert.Contains("Overdue", section);
+        Assert.Contains("marks it as done counts", section);
     }
 
     [Fact]

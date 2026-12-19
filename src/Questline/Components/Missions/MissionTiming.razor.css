@@ -1,0 +1,15 @@
+.mission-xp {
+    color: #FBBF24;
+    font-weight: 600;
+}
+
+.mission-due {
+    font-size: 0.85rem;
+    color: #A78BFA;
+}
+
+.mission-overdue {
+    font-size: 0.85rem;
+    font-weight: 600;
+    color: #F87171;
+}

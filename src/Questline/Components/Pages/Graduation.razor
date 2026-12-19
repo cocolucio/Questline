@@ -55,7 +55,7 @@
                     <ul>
                         @foreach (var mission in level.Missions.Where(m => m.Status == MissionStatus.Completed))
                         {
-                            <li><span>✔ @mission.Mission.Title</span><span class="grad-xp">+@mission.Mission.Xp XP</span></li>
+                            <li><span>✔ @mission.Mission.Title</span><span class="grad-xp" data-testid="mission-xp">+@mission.Xp XP</span></li>
                         }
                     </ul>
                 </section>

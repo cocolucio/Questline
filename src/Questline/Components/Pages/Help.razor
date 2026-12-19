@@ -112,6 +112,26 @@
         </ul>
     </section>
 
+    <section id="due-dates">
+        <h2>Due dates</h2>
+        <ul>
+            <li>
+                Due dates are optional: a lead can turn them on for a project and give a mission a deadline of
+                <span data-testid="min-due-days">@ProjectRules.MinDueDays</span> to <span data-testid="max-due-days">@ProjectRules.MaxDueDays</span>
+                days after the newcomer starts. When they are off, or a mission has no deadline, nothing about due dates shows and the mission is worth its usual XP.
+            </li>
+            <li>Done any time on the due date is on time. A mission still not done after its due date is marked <b>Overdue</b>.</li>
+            <li>
+                Finishing early adds <span data-testid="early-bonus-per-day">@QuestRules.EarlyBonusPercentPerDay</span>% of the mission's XP per day,
+                up to +<span data-testid="max-early-bonus">@QuestRules.MaxEarlyBonusPercent</span>%. Finishing late takes
+                <span data-testid="late-penalty-per-day">@QuestRules.LatePenaltyPercentPerDay</span>% per day,
+                down to −<span data-testid="max-late-penalty">@QuestRules.MaxLatePenaltyPercent</span>%. A mission always gives at least 1 XP.
+            </li>
+            <li>The quest map shows what each unfinished mission would give if finished today, and what each finished one earned.</li>
+            <li>For a manual mission, the day the newcomer marks it as done counts, not the day the buddy approves it.</li>
+        </ul>
+    </section>
+
     <section id="demo">
         <h2>About the demo</h2>
         <ul>

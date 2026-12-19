@@ -96,7 +96,11 @@ public class ManualMissionUiTests : BunitContext
 
         await ManualMissions.SubmitAsync(enrollment.Id, mission.Id);
         await ManualMissions.ApproveAsync(enrollment.Id, mission.Id, buddy.Id);
-        cut.WaitForAssertion(() => cut.Find("[data-testid=manual-completed]"));
+        // The demo mission is due 3 days after the start, so approving it today earns the early bonus.
+        var earned = (await Services.GetRequiredService<QuestStateService>().GetAsync(enrollment.Id))!
+            .Levels[0].Missions.Single(m => m.Mission.Id == mission.Id).Xp;
+        Assert.True(earned > mission.Xp);
+        cut.WaitForAssertion(() => Assert.Equal($"Completed: +{earned} XP", cut.Find("[data-testid=manual-completed]").TextContent.Trim()));
     }
 
     [Fact]
@@ -115,7 +119,8 @@ public class ManualMissionUiTests : BunitContext
         row.QuerySelector("[data-testid=approve]")!.Click();
 
         cut.WaitForAssertion(() => Assert.Equal(["Jamie Chen"], cut.FindAll("[data-testid=approval-newcomer]").Select(c => c.TextContent)));
-        Assert.Equal(mission.Xp, (await Services.GetRequiredService<QuestStateService>().GetAsync(enrollment.Id))!.TotalXp);
+        var state = (await Services.GetRequiredService<QuestStateService>().GetAsync(enrollment.Id))!;
+        Assert.Equal(state.Levels.SelectMany(l => l.Missions).Single(m => m.Mission.Id == mission.Id).Xp, state.TotalXp);
     }
 
     [Fact]

@@ -24,6 +24,17 @@ public static class DemoSeeder
         var missions = demo.Levels.OrderBy(l => l.Order).SelectMany(l => l.Missions.OrderBy(m => m.Order)).ToList();
         Mission Find(string title) => missions.Single(m => m.Title == title);
 
+        // Due dates, in days after the start. Jamie (day 4) shows early, on-time, late, overdue (the quiz) and
+        // upcoming missions; bonuses and penalties cancel out, so Jamie keeps 300 XP and Riley 1350 XP.
+        demo.DueDatesEnabled = true;
+        foreach (var (title, days) in new[]
+        {
+            ("Meet your buddy", 3), ("Read the team handbook", 1), ("Set up your workstation", 2), ("Run the project locally", 1),
+            ("Architecture quiz", 3), ("Architecture walkthrough", 7), ("Make your first commit", 9),
+            ("Get your first PR merged", 10), ("Pair on a production issue", 11),
+        })
+            Find(title).DueDays = days;
+
         // Mid-quest: level 1 done, level 2 in progress with one manual mission awaiting approval.
         var jamie = new Enrollment { Newcomer = midQuest, Project = demo, Buddy = buddy, StartedAt = now.AddDays(-4) };
         foreach (var mission in demo.Levels.Single(l => l.Order == 1).Missions)

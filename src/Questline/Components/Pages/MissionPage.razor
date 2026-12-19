@@ -1,9 +1,11 @@
 @page "/missions/{Id:int}"
+@inherits ProgressAwareComponentBase
 @using Microsoft.EntityFrameworkCore
 @using Questline.Components.Missions
 @using Questline.Infrastructure
 @inject IDbContextFactory<QuestlineDbContext> DbFactory
 @inject CurrentUserService CurrentUser
+@inject QuestStateService QuestStates
 
 <PageTitle>Mission</PageTitle>
 
@@ -19,6 +21,10 @@
     else
     {
         <MudText Typo="Typo.h4" GutterBottom="true">@_mission.Title</MudText>
+        @if (_missionState is not null)
+        {
+            <div class="d-flex flex-wrap gap-3 mb-2" data-testid="mission-timing"><MissionTiming Mission="_missionState" /></div>
+        }
         <MudText Class="mb-4">@_mission.Description</MudText>
         @switch (_mission.ValidationType)
         {
@@ -40,6 +46,8 @@
 
     private Mission? _mission;
     private Enrollment? _enrollment;
+    private MissionState? _missionState;
+    private int _latestLoad;
 
     protected override async Task OnParametersSetAsync()
     {
@@ -50,5 +58,18 @@
         _enrollment = _mission is null || user is null
             ? null
             : await db.Enrollments.SingleOrDefaultAsync(e => e.NewcomerId == user.Id && e.ProjectId == _mission.Level!.ProjectId);
+        await LoadMissionStateAsync();
+    }
+
+    protected override Task OnProgressChangedAsync(int enrollmentId) =>
+        enrollmentId == _enrollment?.Id ? LoadMissionStateAsync() : Task.CompletedTask;
+
+    private async Task LoadMissionStateAsync()
+    {
+        // Notifications can overlap; an older load finishing last must not overwrite a newer one.
+        var load = ++_latestLoad;
+        var state = _enrollment is null ? null : await QuestStates.GetAsync(_enrollment.Id);
+        if (load != _latestLoad) return;
+        _missionState = state?.Levels.SelectMany(l => l.Missions).Single(m => m.Mission.Id == Id);
     }
 }

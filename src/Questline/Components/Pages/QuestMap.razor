@@ -1,6 +1,7 @@
 @page "/quest"
 @inherits ProgressAwareComponentBase
 @using Microsoft.EntityFrameworkCore
+@using Questline.Components.Missions
 @using Questline.Infrastructure
 @inject IDbContextFactory<QuestlineDbContext> DbFactory
 @inject CurrentUserService CurrentUser
@@ -147,7 +148,7 @@
         var (icon, label) = TypeIcon(mission.Mission.ValidationType);
         <MudIcon Icon="@icon" Title="@label" Size="Size.Small" />
         <span class="mission-title">@mission.Mission.Title</span>
-        <span class="mission-xp">+@mission.Mission.Xp XP</span>
+        <MissionTiming Mission="mission" />
         <span class="mission-status">@StatusLabel(mission.Status)</span>
     };
 }

@@ -100,7 +100,7 @@ public class QuestMapTests : BunitContext
         foreach (var mission in toComplete)
             Assert.Equal(CompletionResult.Completed, await completion.CompleteAsync(enrollmentId, mission.Mission.Id));
 
-        var expectedXp = state.TotalXp + toComplete.Sum(m => m.Mission.Xp);
+        var expectedXp = state.TotalXp + toComplete.Sum(m => m.Xp);
         cut.WaitForAssertion(() =>
         {
             Assert.Contains("unlocked", Classes(cut, 3));
@@ -201,6 +201,127 @@ public class QuestMapTests : BunitContext
 
         cut.WaitForAssertion(() => Assert.Contains("You are not enrolled in a quest yet.", cut.Markup));
         Assert.Empty(cut.FindAll("section.level"));
+    }
+
+    /// <summary>
+    /// A newcomer who started 6 days ago on the demo project: level 1 done on day 1, "Set up your workstation"
+    /// (100 XP, due day 3) so 2 days early, and "Run the project locally" (100 XP, due day 1) done on day 3, so 2 days late.
+    /// The quiz (due day 3) is overdue and the walkthrough (due day 7) is still ahead.
+    /// </summary>
+    private async Task<int> TimedEnrollmentAsync(bool dueDatesEnabled = true)
+    {
+        await using var db = Db();
+        var project = await db.Projects.Include(p => p.Levels).ThenInclude(l => l.Missions)
+            .SingleAsync(p => p.Name == DemoSeeder.DemoProjectName);
+        project.DueDatesEnabled = dueDatesEnabled;
+        var missions = project.Levels.SelectMany(l => l.Missions).ToList();
+        Mission Find(string title) => missions.Single(m => m.Title == title);
+        Find("Set up your workstation").DueDays = 3;
+
+        var start = DateTimeOffset.UtcNow.AddDays(-6);
+        var newcomer = new User { Name = "Timed newcomer", Role = UserRole.Newcomer };
+        var enrollment = new Enrollment { Newcomer = newcomer, ProjectId = project.Id, StartedAt = start };
+        foreach (var mission in project.Levels.Single(l => l.Order == 1).Missions)
+            enrollment.Progress.Add(Done(mission, start.AddDays(1)));
+        enrollment.Progress.Add(Done(Find("Run the project locally"), start.AddDays(3)));
+        db.Add(enrollment);
+        await db.SaveChangesAsync();
+        _currentUser.User = newcomer;
+        return enrollment.Id;
+    }
+
+    private static MissionProgress Done(Mission mission, DateTimeOffset at) =>
+        new() { MissionId = mission.Id, Status = MissionStatus.Completed, SubmittedAt = at, CompletedAt = at };
+
+    private static AngleSharp.Dom.IElement MissionRow(IRenderedComponent<QuestMap> cut, string title) =>
+        cut.FindAll(".mission").Single(e => e.TextContent.Contains(title));
+
+    private static string XpOf(AngleSharp.Dom.IElement row) => row.QuerySelector("[data-testid=mission-xp]")!.TextContent;
+
+    [Fact]
+    public async Task With_due_dates_on_missions_show_their_date_xp_for_today_and_overdue()
+    {
+        var enrollmentId = await TimedEnrollmentAsync();
+        var state = (await Services.GetRequiredService<QuestStateService>().GetAsync(enrollmentId))!;
+        var cut = RenderLoaded();
+
+        var walkthrough = MissionRow(cut, "Architecture walkthrough");
+        var due = state.Levels[1].Missions.Single(m => m.Mission.Title == "Architecture walkthrough").DueDate!.Value;
+        Assert.Equal($"Due {due.ToString("d MMM yyyy")}", walkthrough.QuerySelector("[data-testid=due-date]")!.TextContent);
+        Assert.Equal("+105 XP · 1 day early", XpOf(walkthrough));
+        Assert.Null(walkthrough.QuerySelector("[data-testid=overdue]"));
+
+        var quiz = MissionRow(cut, "Architecture quiz");
+        Assert.Contains("Overdue", quiz.QuerySelector("[data-testid=overdue]")!.TextContent);
+        Assert.Equal("+105 XP · 3 days late", XpOf(quiz));
+        Assert.Single(cut.FindAll("[data-testid=overdue]"));
+    }
+
+    [Fact]
+    public async Task Completed_missions_show_the_xp_they_earned_and_the_total_is_their_sum()
+    {
+        await TimedEnrollmentAsync();
+        var cut = RenderLoaded();
+
+        Assert.StartsWith("+110 XP", XpOf(MissionRow(cut, "Set up your workstation")));
+        Assert.Contains("+10 early bonus", XpOf(MissionRow(cut, "Set up your workstation")));
+        Assert.StartsWith("+80 XP", XpOf(MissionRow(cut, "Run the project locally")));
+        Assert.Contains("−20 late penalty", XpOf(MissionRow(cut, "Run the project locally")));
+
+        var shown = cut.FindAll(".mission.completed [data-testid=mission-xp]")
+            .Sum(e => int.Parse(System.Text.RegularExpressions.Regex.Match(e.TextContent, @"\+(\d+) XP").Groups[1].Value));
+        Assert.Equal(55 + 50 + 110 + 80, shown);
+        Assert.Contains($"{shown} XP", cut.Find("[data-testid=total-xp]").TextContent);
+    }
+
+    [Fact]
+    public async Task With_due_dates_off_nothing_about_them_shows_and_missions_show_their_base_xp()
+    {
+        var enrollmentId = await TimedEnrollmentAsync(dueDatesEnabled: false);
+        var state = (await Services.GetRequiredService<QuestStateService>().GetAsync(enrollmentId))!;
+        var cut = RenderLoaded();
+
+        Assert.Empty(cut.FindAll("[data-testid=due-date]"));
+        Assert.Empty(cut.FindAll("[data-testid=overdue]"));
+        Assert.DoesNotContain("Overdue", cut.Markup);
+        var missions = state.Levels.SelectMany(l => l.Missions).ToList();
+        Assert.Equal(missions.Select(m => $"+{m.Mission.Xp} XP"), cut.FindAll("[data-testid=mission-xp]").Select(e => e.TextContent));
+        Assert.Contains($"{missions.Where(m => m.Status == MissionStatus.Completed).Sum(m => m.Mission.Xp)} XP",
+            cut.Find("[data-testid=total-xp]").TextContent);
+    }
+
+    [Fact]
+    public async Task Completing_an_overdue_mission_updates_its_xp_and_removes_the_overdue_mark_live()
+    {
+        var enrollmentId = await TimedEnrollmentAsync();
+        var cut = RenderLoaded();
+        Assert.NotNull(MissionRow(cut, "Architecture quiz").QuerySelector("[data-testid=overdue]"));
+
+        var quizId = (await Services.GetRequiredService<QuestStateService>().GetAsync(enrollmentId))!
+            .Levels[1].Missions.Single(m => m.Mission.Title == "Architecture quiz").Mission.Id;
+        await Services.GetRequiredService<MissionCompletionService>().CompleteAsync(enrollmentId, quizId);
+
+        cut.WaitForAssertion(() =>
+        {
+            var quiz = MissionRow(cut, "Architecture quiz");
+            Assert.Null(quiz.QuerySelector("[data-testid=overdue]"));
+            Assert.Equal("+105 XP · −45 late penalty", XpOf(quiz));
+            Assert.Contains($"{55 + 50 + 110 + 80 + 105} XP", cut.Find("[data-testid=total-xp]").TextContent);
+        });
+    }
+
+    [Fact]
+    public async Task Seeded_demo_newcomer_has_early_late_overdue_and_upcoming_missions()
+    {
+        await ChooseAsync("Jamie Chen");
+        var cut = RenderLoaded();
+
+        var xp = cut.FindAll(".mission.completed [data-testid=mission-xp]").Select(e => e.TextContent).ToList();
+        Assert.Contains(xp, t => t.Contains("early bonus"));
+        Assert.Contains(xp, t => t.Contains("late penalty"));
+        Assert.NotEmpty(cut.FindAll("[data-testid=overdue]"));
+        Assert.Contains(cut.FindAll(".mission"), m => m.QuerySelector("[data-testid=due-date]") is not null
+            && m.QuerySelector("[data-testid=overdue]") is null && !m.ClassList.Contains("completed"));
     }
 
     /// <summary>Returns the user the test chose instead of reading ProtectedSessionStorage.</summary>

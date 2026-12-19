@@ -165,11 +165,6 @@ a.mission:hover {
     flex: 1;
 }
 
-.mission-xp {
-    color: #FBBF24;
-    font-weight: 600;
-}
-
 .mission-status {
     min-width: 11rem;
     text-align: right;

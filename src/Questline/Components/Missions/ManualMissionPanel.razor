@@ -8,7 +8,7 @@
         @switch (_view.Status)
         {
             case MissionStatus.Completed:
-                <MudAlert Severity="Severity.Success" data-testid="manual-completed">Completed: +@Mission.Xp XP</MudAlert>
+                <MudAlert Severity="Severity.Success" data-testid="manual-completed">Completed: +@_view.Xp XP</MudAlert>
                 break;
             case MissionStatus.PendingApproval:
                 <MudAlert Severity="Severity.Info" data-testid="manual-waiting">Waiting for @(_view.BuddyName ?? "your buddy")</MudAlert>

@@ -80,7 +80,7 @@ public class GitHubPollerTests : IClassFixture<QuestlineAppFactory>
 
         var after = await StateAsync(enrollmentId);
         Assert.Equal(MissionStatus.Completed, StatusOf(after, commitMission));
-        Assert.Equal(before.TotalXp + commitMission.Xp, after.TotalXp);
+        Assert.Equal(before.TotalXp + before.Levels.SelectMany(l => l.Missions).Single(m => m.Mission.Id == commitMission.Id).Xp, after.TotalXp);
         Assert.True(after.Levels[3].IsUnlocked);
     }
 

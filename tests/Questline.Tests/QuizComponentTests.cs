@@ -98,7 +98,7 @@ public class QuizComponentTests : BunitContext, IAsyncLifetime
         Assert.Equal(MissionStatus.Completed, await StatusAsync(enrollment.Id, quiz.Id));
         Assert.Equal([enrollment.Id], raised);
         var after = (await Services.GetRequiredService<QuestStateService>().GetAsync(enrollment.Id))!;
-        Assert.Equal(before.TotalXp + quiz.Xp, after.TotalXp);
+        Assert.Equal(before.TotalXp + before.Levels.SelectMany(l => l.Missions).Single(m => m.Mission.Id == quiz.Id).Xp, after.TotalXp);
     }
 
     [Fact]

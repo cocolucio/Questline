@@ -60,7 +60,7 @@ public class MissionCompletionServiceTests : IClassFixture<QuestlineAppFactory>
         Assert.Equal(CompletionResult.AlreadyCompleted, await service.CompleteAsync(enrollmentId, missions[0].Id));
 
         var state = await Get<QuestStateService>().GetAsync(enrollmentId);
-        Assert.Equal(missions[0].Xp, state!.TotalXp);
+        Assert.Equal(state!.Levels.SelectMany(l => l.Missions).Single(m => m.Mission.Id == missions[0].Id).Xp, state.TotalXp);
     }
 
     [Fact]

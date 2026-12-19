@@ -1,4 +1,5 @@
 using System.Net;
+using System.Text.RegularExpressions;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Questline.Infrastructure;
@@ -28,6 +29,24 @@ public class GraduationPageTests(QuestlineAppFactory factory) : IClassFixture<Qu
         Assert.Matches($"data-testid=\"days-taken\"[^>]*>{state.DaysTaken}<", html);
         Assert.Contains($"<meta property=\"og:title\" content=\"Riley Novak graduated from {DemoSeeder.DemoProjectName}\"", html);
         Assert.Equal(5, state.EarnedBadges.Count);
+    }
+
+    [Fact]
+    public async Task The_card_lists_each_missions_earned_xp_and_a_total_equal_to_their_sum()
+    {
+        var id = await EnrollmentIdOf("Riley Novak");
+        var state = (await factory.Services.CreateScope().ServiceProvider.GetRequiredService<QuestStateService>().GetAsync(id))!;
+        var missions = state.Levels.SelectMany(l => l.Missions).ToList();
+        // The demo has due dates on: Riley finished some missions early and some late.
+        Assert.Contains(missions, m => m.Xp > m.Mission.Xp);
+        Assert.Contains(missions, m => m.Xp < m.Mission.Xp);
+
+        var html = await factory.CreateClient().GetStringAsync($"/graduation/{id}");
+
+        var listed = Regex.Matches(html, "data-testid=\"mission-xp\"[^>]*>&#x2B;(\\d+) XP<").Select(m => int.Parse(m.Groups[1].Value)).ToList();
+        Assert.Equal(missions.Select(m => m.Xp), listed);
+        Assert.Equal(state.TotalXp, listed.Sum());
+        Assert.Matches($"data-testid=\"total-xp\"[^>]*>{listed.Sum()}<", html);
     }
 
     [Fact]

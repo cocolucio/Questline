@@ -6,6 +6,11 @@ namespace Questline.Domain;
 /// </summary>
 public static class QuestRules
 {
+    public const int EarlyBonusPercentPerDay = 5;
+    public const int MaxEarlyBonusPercent = 25;
+    public const int LatePenaltyPercentPerDay = 10;
+    public const int MaxLatePenaltyPercent = 50;
+
     public static IReadOnlyList<Level> Levels(Enrollment enrollment) =>
         enrollment.Project!.Levels.OrderBy(l => l.Order).ToList();
 
@@ -64,7 +69,10 @@ public static class QuestRules
     public static int XpFor(int xp, DateOnly dueDate, DateOnly doneOn)
     {
         var daysEarly = dueDate.DayNumber - doneOn.DayNumber;
-        var factor = daysEarly >= 0 ? 1 + Math.Min(0.05m * daysEarly, 0.25m) : 1 - Math.Min(0.10m * -daysEarly, 0.50m);
+        var percent = daysEarly >= 0
+            ? Math.Min(EarlyBonusPercentPerDay * daysEarly, MaxEarlyBonusPercent)
+            : -Math.Min(LatePenaltyPercentPerDay * -daysEarly, MaxLatePenaltyPercent);
+        var factor = 1 + percent / 100m;
         return Math.Max(1, (int)Math.Round(xp * factor, MidpointRounding.AwayFromZero));
     }
 

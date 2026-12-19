@@ -1,0 +1,35 @@
+@inject TimeProvider Time
+
+@* A mission's XP (earned, or what it gives if done today) and, with due dates on, its due date and overdue mark. *@
+<span class="mission-xp" data-testid="mission-xp">+@Mission.Xp XP@(Note is { } note ? $" · {note}" : "")</span>
+@if (Mission.DueDate is { } due)
+{
+    <span class="mission-due" data-testid="due-date">Due @due.ToString("d MMM yyyy")</span>
+}
+@if (Mission.IsOverdue)
+{
+    <span class="mission-overdue" data-testid="overdue">⚠ Overdue</span>
+}
+
+@code {
+    [Parameter, EditorRequired] public MissionState Mission { get; set; } = default!;
+
+    /// <summary>
+    /// Days early or late if done today for a mission not started yet; the bonus or penalty already fixed by
+    /// the completion or the submission otherwise. Null when the XP is the base XP.
+    /// </summary>
+    private string? Note
+    {
+        get
+        {
+            if (Mission.DueDate is not { } due || Mission.Xp == Mission.Mission.Xp) return null;
+            if (Mission.Status == MissionStatus.NotStarted)
+            {
+                var days = due.DayNumber - DateOnly.FromDateTime(Time.GetUtcNow().UtcDateTime).DayNumber;
+                return $"{Math.Abs(days)} {(Math.Abs(days) == 1 ? "day" : "days")} {(days > 0 ? "early" : "late")}";
+            }
+            var diff = Mission.Xp - Mission.Mission.Xp;
+            return diff > 0 ? $"+{diff} early bonus" : $"−{-diff} late penalty";
+        }
+    }
+}

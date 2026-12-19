@@ -59,7 +59,7 @@ public class ManualMissionFlowTests : IClassFixture<QuestlineAppFactory>
         Assert.Equal([enrollmentId, enrollmentId], raised);
         var state = await Get<QuestStateService>().GetAsync(enrollmentId);
         Assert.Equal(MissionStatus.Completed, state!.Levels[0].Missions.Single(m => m.Mission.Id == mission.Id).Status);
-        Assert.Equal(mission.Xp, state.TotalXp);
+        Assert.Equal(state.Levels.SelectMany(l => l.Missions).Single(m => m.Mission.Id == mission.Id).Xp, state.TotalXp);
         Assert.DoesNotContain(await service.GetPendingAsync(buddyId), r => r.EnrollmentId == enrollmentId);
     }
 
@@ -75,7 +75,7 @@ public class ManualMissionFlowTests : IClassFixture<QuestlineAppFactory>
         Assert.Equal(ReviewResult.Allowed, await service.RejectAsync(enrollmentId, mission.Id, buddyId, "Say hi first."));
 
         var view = await service.GetViewAsync(enrollmentId, mission.Id);
-        Assert.Equal(new ManualMissionView(MissionStatus.NotStarted, true, "Say hi first.", "Sam Ortiz"), view);
+        Assert.Equal((MissionStatus.NotStarted, true, "Say hi first.", "Sam Ortiz"), (view.Status, view.CanSubmit, view.ReviewNote, view.BuddyName));
         Assert.Equal(0, (await Get<QuestStateService>().GetAsync(enrollmentId))!.TotalXp);
     }
 }

@@ -3,8 +3,8 @@ using Questline.Domain;
 
 namespace Questline.Infrastructure;
 
-/// <summary>What the newcomer's manual mission panel shows.</summary>
-public record ManualMissionView(MissionStatus Status, bool CanSubmit, string? ReviewNote, string? BuddyName);
+/// <summary>What the newcomer's manual mission panel shows. Xp is the XP earned once completed.</summary>
+public record ManualMissionView(MissionStatus Status, bool CanSubmit, string? ReviewNote, string? BuddyName, int Xp);
 
 /// <summary>A row of the buddy's approvals list.</summary>
 public record ApprovalRequest(int EnrollmentId, int MissionId, string Newcomer, string Mission, DateTimeOffset SubmittedAt);
@@ -26,7 +26,8 @@ public class ManualMissionService(
             progress?.Status ?? MissionStatus.NotStarted,
             ManualMissionRules.CanSubmit(enrollment, missionId) == SubmitResult.Submitted,
             progress?.ReviewNote,
-            buddyName);
+            buddyName,
+            QuestRules.EarnedXp(enrollment, QuestRules.Missions(enrollment).Single(m => m.Id == missionId)));
     }
 
     public async Task<SubmitResult> SubmitAsync(int enrollmentId, int missionId)
