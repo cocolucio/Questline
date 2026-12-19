@@ -34,7 +34,7 @@ Your choice is kept per browser tab: reloading keeps it, a new tab asks again. U
 
 Stop the app, delete `src/Questline/questline.db` (and any `questline.db-*` files next to it) and run it again.
 
-The database is created from the model with `EnsureCreated`, without migrations, so an existing file never gets new tables or columns. A `questline.db` created before Awards was added must be deleted this way, or the app fails when it reads awards.
+The database is created from the model with `EnsureCreated`, without migrations, so an existing file never gets new tables or columns. A `questline.db` created before Awards or due dates were added must be deleted this way, or the app fails when it reads awards or missions.
 
 ## GitHub
 

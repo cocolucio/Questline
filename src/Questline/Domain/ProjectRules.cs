@@ -12,6 +12,8 @@ public static class ProjectRules
     public const int LevelCount = 5;
     public const int MinXp = 1;
     public const int MaxXp = 1000;
+    public const int MinDueDays = 1;
+    public const int MaxDueDays = 365;
 
     /// <summary>Deep copy of the template's levels, badges, missions and quiz questions under a new name.</summary>
     public static Project CreateFromTemplate(Project template, string name)
@@ -26,7 +28,7 @@ public static class ProjectRules
                 Order = l.Order, Title = l.Title, BadgeName = l.BadgeName, BadgeIcon = l.BadgeIcon,
                 Missions = l.Missions.Select(m => new Mission
                 {
-                    Order = m.Order, Title = m.Title, Description = m.Description, Xp = m.Xp, ValidationType = m.ValidationType,
+                    Order = m.Order, Title = m.Title, Description = m.Description, Xp = m.Xp, ValidationType = m.ValidationType, DueDays = m.DueDays,
                     QuizQuestions = m.QuizQuestions.Select(q => new QuizQuestion
                     {
                         Order = q.Order, Text = q.Text, Options = [.. q.Options], CorrectOptionIndex = q.CorrectOptionIndex,
@@ -58,26 +60,30 @@ public static class ProjectRules
     }
 
     /// <summary>Adds the mission at the end of the level.</summary>
-    public static Mission AddMission(Level level, string title, string description, int xp, ValidationType type)
+    public static Mission AddMission(Level level, string title, string description, int xp, ValidationType type, int? dueDays)
     {
-        EnsureMission(title, xp);
+        EnsureMission(title, xp, dueDays);
         var mission = new Mission
         {
             Order = level.Missions.Count == 0 ? 1 : level.Missions.Max(m => m.Order) + 1,
-            Title = title.Trim(), Description = description.Trim(), Xp = xp, ValidationType = type,
+            Title = title.Trim(), Description = description.Trim(), Xp = xp, ValidationType = type, DueDays = dueDays,
         };
         level.Missions.Add(mission);
         return mission;
     }
 
-    /// <summary>A changed XP applies to every newcomer's total, since totals are computed from the missions.</summary>
-    public static void UpdateMission(Mission mission, string title, string description, int xp, ValidationType type)
+    /// <summary>
+    /// A changed XP or DueDays applies to every newcomer's total, since totals are computed from the missions
+    /// (earned XP depends on the deadline). A null dueDays clears the deadline.
+    /// </summary>
+    public static void UpdateMission(Mission mission, string title, string description, int xp, ValidationType type, int? dueDays)
     {
-        EnsureMission(title, xp);
+        EnsureMission(title, xp, dueDays);
         mission.Title = title.Trim();
         mission.Description = description.Trim();
         mission.Xp = xp;
         mission.ValidationType = type;
+        mission.DueDays = dueDays;
     }
 
     /// <summary>Moves the mission one place up (-1) or down (+1) within its level; does nothing at either end.</summary>
@@ -136,10 +142,13 @@ public static class ProjectRules
         };
     }
 
-    private static void EnsureMission(string title, int xp)
+    private static void EnsureMission(string title, int xp, int? dueDays)
     {
         Require(title, "A mission needs a title.");
         if (xp is < MinXp or > MaxXp) throw new RuleViolationException($"XP must be between {MinXp} and {MaxXp}.");
+        if (dueDays is < MinDueDays or > MaxDueDays)
+            throw new RuleViolationException(
+                $"A deadline must be between {MinDueDays} and {MaxDueDays} days after the start. Leave it empty for no deadline.");
     }
 
     private static void Require(string? value, string message)

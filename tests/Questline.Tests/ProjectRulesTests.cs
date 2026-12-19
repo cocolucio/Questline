@@ -32,6 +32,51 @@ public class ProjectRulesTests
     };
 
     [Fact]
+    public void Creating_from_a_template_copies_mission_deadlines_with_the_switch_off()
+    {
+        var template = Template();
+        template.DueDatesEnabled = true;
+        template.Levels[0].Missions[0].DueDays = 3;
+
+        var project = ProjectRules.CreateFromTemplate(template, "Payments");
+
+        Assert.False(project.DueDatesEnabled);
+        Assert.Equal(template.Levels.SelectMany(l => l.Missions).Select(m => m.DueDays),
+            project.Levels.SelectMany(l => l.Missions).Select(m => m.DueDays));
+    }
+
+    [Theory]
+    [InlineData(0)]
+    [InlineData(-1)]
+    [InlineData(366)]
+    public void Deadlines_outside_1_to_365_days_are_refused_and_nothing_changes(int dueDays)
+    {
+        var level = LevelWith(1);
+        var mission = level.Missions[0];
+        mission.DueDays = 5;
+
+        Assert.Contains("between 1 and 365 days", Assert.Throws<RuleViolationException>(
+            () => ProjectRules.AddMission(level, "New", "", 10, ValidationType.Manual, dueDays)).Message);
+        Assert.Contains("between 1 and 365 days", Assert.Throws<RuleViolationException>(
+            () => ProjectRules.UpdateMission(mission, "M1", "", 10, ValidationType.Manual, dueDays)).Message);
+
+        Assert.Single(level.Missions);
+        Assert.Equal(5, mission.DueDays);
+    }
+
+    [Fact]
+    public void Saving_a_deadline_sets_it_and_saving_none_clears_it()
+    {
+        var level = LevelWith(1);
+        Assert.Equal(365, ProjectRules.AddMission(level, "New", "", 10, ValidationType.Manual, 365).DueDays);
+
+        ProjectRules.UpdateMission(level.Missions[0], "M1", "", 10, ValidationType.Manual, 1);
+        Assert.Equal(1, level.Missions[0].DueDays);
+        ProjectRules.UpdateMission(level.Missions[0], "M1", "", 10, ValidationType.Manual, null);
+        Assert.Null(level.Missions[0].DueDays);
+    }
+
+    [Fact]
     public void Creating_from_a_template_deep_copies_levels_badges_missions_and_quiz_questions()
     {
         var template = Template();
@@ -52,7 +97,7 @@ public class ProjectRulesTests
 
         // Editing the copy leaves the template unchanged.
         ProjectRules.UpdateLevel(project.Levels[0], "Changed", "Changed badge", "⭐");
-        ProjectRules.UpdateMission(project.Levels[0].Missions[0], "Changed", "", 999, ValidationType.Manual);
+        ProjectRules.UpdateMission(project.Levels[0].Missions[0], "Changed", "", 999, ValidationType.Manual, null);
         ProjectRules.RemoveMission(project.Levels[1], project.Levels[1].Missions[1]);
         copiedQuestion.Options.Add("c");
         Assert.Equal("Level 1", template.Levels[0].Title);
@@ -92,8 +137,8 @@ public class ProjectRulesTests
         var level = LevelWith(1);
         var mission = level.Missions[0];
 
-        Assert.Contains(message, Assert.Throws<RuleViolationException>(() => ProjectRules.AddMission(level, title, "", xp, ValidationType.Manual)).Message);
-        Assert.Contains(message, Assert.Throws<RuleViolationException>(() => ProjectRules.UpdateMission(mission, title, "", xp, ValidationType.Manual)).Message);
+        Assert.Contains(message, Assert.Throws<RuleViolationException>(() => ProjectRules.AddMission(level, title, "", xp, ValidationType.Manual, null)).Message);
+        Assert.Contains(message, Assert.Throws<RuleViolationException>(() => ProjectRules.UpdateMission(mission, title, "", xp, ValidationType.Manual, null)).Message);
 
         Assert.Single(level.Missions);
         Assert.Equal(("M1", 10), (mission.Title, mission.Xp));
@@ -106,8 +151,8 @@ public class ProjectRulesTests
     {
         var level = LevelWith(1);
 
-        var added = ProjectRules.AddMission(level, " New ", " Desc ", xp, ValidationType.AutoPr);
-        ProjectRules.UpdateMission(level.Missions[0], "Edited", "", xp, ValidationType.Quiz);
+        var added = ProjectRules.AddMission(level, " New ", " Desc ", xp, ValidationType.AutoPr, null);
+        ProjectRules.UpdateMission(level.Missions[0], "Edited", "", xp, ValidationType.Quiz, null);
 
         Assert.Equal((2, "New", "Desc", xp, ValidationType.AutoPr), (added.Order, added.Title, added.Description, added.Xp, added.ValidationType));
         Assert.Equal(("Edited", xp, ValidationType.Quiz), (level.Missions[0].Title, level.Missions[0].Xp, level.Missions[0].ValidationType));

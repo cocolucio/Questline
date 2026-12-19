@@ -76,7 +76,7 @@ public class QuestRulesTests
     {
         var e = NewEnrollment();
         SetStatus(e, 1, MissionStatus.Completed);
-        var state = QuestRules.BuildState(e);
+        var state = QuestRules.BuildState(e, Clock);
         Assert.Equal(33, state.ProgressPercent);
         Assert.False(state.IsGraduated);
         Assert.Null(state.DaysTaken);
@@ -145,7 +145,7 @@ public class QuestRulesTests
         Assert.False(QuestRules.IsLevelUnlocked(e, LevelOf(e, 3)));
 
         QuestRules.Complete(e, 1, Clock);
-        var state = QuestRules.BuildState(e);
+        var state = QuestRules.BuildState(e, Clock);
 
         Assert.Equal([1, 2, 3], state.Levels.Select(l => l.Level.Order));
         Assert.Equal([true, true, false], state.Levels.Select(l => l.IsUnlocked));
@@ -183,7 +183,7 @@ public class QuestRulesTests
     {
         var e = NewEnrollment();
         Assert.Equal(0, QuestRules.TotalXp(e));
-        Assert.Equal(0, QuestRules.BuildState(e).TotalXp);
+        Assert.Equal(0, QuestRules.BuildState(e, Clock).TotalXp);
     }
 
     [Fact]
@@ -198,7 +198,7 @@ public class QuestRulesTests
             Assert.Equal(CompletionResult.Completed, QuestRules.Complete(e, missionId, Clock));
 
         Assert.Equal(100, QuestRules.TotalXp(e));
-        Assert.Equal(100, QuestRules.BuildState(e).TotalXp);
+        Assert.Equal(100, QuestRules.BuildState(e, Clock).TotalXp);
     }
 
     [Theory]

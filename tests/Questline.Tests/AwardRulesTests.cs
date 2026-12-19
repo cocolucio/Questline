@@ -36,7 +36,7 @@ public class AwardRulesTests
 
         Assert.Equal(150, AwardRules.AvailableXp(e));
         Assert.Equal(400, QuestRules.TotalXp(e));
-        var state = QuestRules.BuildState(e);
+        var state = QuestRules.BuildState(e, TimeProvider.System);
         Assert.Equal(400, state.TotalXp);
         Assert.Equal(150, state.AvailableXp);
         Assert.True(state.AwardsEnabled);
