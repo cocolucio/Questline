@@ -57,9 +57,9 @@ public class ProjectEditorServiceTests : IClassFixture<QuestlineAppFactory>
         var level1 = project.Levels.Single(l => l.Order == 1);
         var level2 = project.Levels.Single(l => l.Order == 2);
         await editor.UpdateLevelAsync(level1.Id, "Changed", "Changed badge", "⭐");
-        await editor.UpdateMissionAsync(level1.Missions.First().Id, "Changed", "Changed", 999, ValidationType.AutoPr);
+        await editor.UpdateMissionAsync(level1.Missions.First().Id, "Changed", "Changed", 999, ValidationType.AutoPr, null);
         await editor.MoveMissionAsync(level1.Missions.First().Id, 1);
-        await editor.AddMissionAsync(level1.Id, "Added", "", 10, ValidationType.Manual);
+        await editor.AddMissionAsync(level1.Id, "Added", "", 10, ValidationType.Manual, null);
         await editor.DeleteMissionAsync(level2.Missions.Single(m => m.ValidationType == ValidationType.Quiz).Id);
 
         db.ChangeTracker.Clear();
@@ -76,8 +76,8 @@ public class ProjectEditorServiceTests : IClassFixture<QuestlineAppFactory>
         var single = project.Levels.Single(l => l.Order == 3).Missions.Single();
 
         await Assert.ThrowsAsync<RuleViolationException>(() => editor.DeleteMissionAsync(single.Id));
-        await Assert.ThrowsAsync<RuleViolationException>(() => editor.UpdateMissionAsync(single.Id, "", "", 10, ValidationType.Manual));
-        await Assert.ThrowsAsync<RuleViolationException>(() => editor.UpdateMissionAsync(single.Id, "T", "", 1001, ValidationType.Manual));
+        await Assert.ThrowsAsync<RuleViolationException>(() => editor.UpdateMissionAsync(single.Id, "", "", 10, ValidationType.Manual, null));
+        await Assert.ThrowsAsync<RuleViolationException>(() => editor.UpdateMissionAsync(single.Id, "T", "", 1001, ValidationType.Manual, null));
 
         var reloaded = (await editor.LoadAsync(projectId))!.Levels.Single(l => l.Order == 3).Missions.Single();
         Assert.Equal((single.Title, single.Xp), (reloaded.Title, reloaded.Xp));
@@ -99,7 +99,7 @@ public class ProjectEditorServiceTests : IClassFixture<QuestlineAppFactory>
         await Get<MissionCompletionService>().CompleteAsync(enrollmentId, deleted.Id);
         Assert.Equal(1, await editor.CountProgressAsync(deleted.Id));
 
-        await editor.UpdateMissionAsync(kept.Id, kept.Title, kept.Description, 777, kept.ValidationType);
+        await editor.UpdateMissionAsync(kept.Id, kept.Title, kept.Description, 777, kept.ValidationType, null);
         await editor.DeleteMissionAsync(deleted.Id);
 
         Assert.Equal(777, (await Get<QuestStateService>().GetAsync(enrollmentId))!.TotalXp);

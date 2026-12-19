@@ -250,13 +250,13 @@
         _editingMissionId = mission?.Id ?? 0;
         _draft = mission is null
             ? new MissionDraft()
-            : new MissionDraft { Title = mission.Title, Description = mission.Description, Xp = mission.Xp, Type = mission.ValidationType };
+            : new MissionDraft { Title = mission.Title, Description = mission.Description, Xp = mission.Xp, Type = mission.ValidationType, DueDays = mission.DueDays };
         _confirmDelete = null;
     }
 
     private Task SaveMissionAsync(Level level) => RunAsync(level.Id, () => _editingMissionId is > 0 and var id
-        ? Editor.UpdateMissionAsync(id, _draft.Title, _draft.Description, _draft.Xp, _draft.Type)
-        : Editor.AddMissionAsync(level.Id, _draft.Title, _draft.Description, _draft.Xp, _draft.Type));
+        ? Editor.UpdateMissionAsync(id, _draft.Title, _draft.Description, _draft.Xp, _draft.Type, _draft.DueDays)
+        : Editor.AddMissionAsync(level.Id, _draft.Title, _draft.Description, _draft.Xp, _draft.Type, _draft.DueDays));
 
     private async Task DeleteAsync(Level level, Mission mission)
     {
@@ -388,5 +388,6 @@
         public string Description { get; set; } = "";
         public int Xp { get; set; } = 100;
         public ValidationType Type { get; set; }
+        public int? DueDays { get; set; }
     }
 }

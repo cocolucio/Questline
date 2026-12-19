@@ -15,6 +15,8 @@ public class Project
     public bool IsTemplate { get; set; }
     /// <summary>Whether its newcomers can exchange XP for awards. Off by default.</summary>
     public bool AwardsEnabled { get; set; }
+    /// <summary>Whether missions' deadlines apply. Off by default; turning it off keeps each mission's DueDays.</summary>
+    public bool DueDatesEnabled { get; set; }
     public List<Level> Levels { get; set; } = [];
     public List<Award> Awards { get; set; } = [];
 }
@@ -42,6 +44,8 @@ public class Mission
     public string Description { get; set; } = "";
     public int Xp { get; set; }
     public ValidationType ValidationType { get; set; }
+    /// <summary>Due this many days (1 to 365) after each newcomer's start; null means no deadline.</summary>
+    public int? DueDays { get; set; }
     public List<QuizQuestion> QuizQuestions { get; set; } = [];
 }
 
