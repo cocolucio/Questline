@@ -36,3 +36,10 @@ h1:focus {
 .form-floating > .form-control-plaintext:focus::placeholder, .form-floating > .form-control:focus::placeholder {
     text-align: start;
 }
+
+/* The header logo is a link home but keeps the plain title look. */
+.questline-home {
+    color: inherit;
+    text-decoration: none;
+    cursor: pointer;
+}

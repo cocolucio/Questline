@@ -68,11 +68,6 @@ else
     private async Task ChooseAsync(User user)
     {
         await CurrentUser.SetAsync(user);
-        Navigation.NavigateTo(user.Role switch
-        {
-            UserRole.Newcomer => "/quest",
-            UserRole.Buddy => "/approvals",
-            _ => "/projects",
-        });
+        Navigation.NavigateTo(RoleInfo.StartPage(user.Role));
     }
 }

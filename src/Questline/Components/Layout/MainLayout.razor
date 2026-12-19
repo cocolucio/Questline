@@ -13,7 +13,9 @@
 
 <MudLayout>
     <MudAppBar Elevation="2">
-        <MudText Typo="Typo.h5" Class="questline-title">⚔️ Questline</MudText>
+        <a href="@HomeUrl" class="questline-home" aria-label="Questline home" data-testid="home-link">
+            <MudText Typo="Typo.h5" Class="questline-title">⚔️ Questline</MudText>
+        </a>
         @if (_user is not null)
         {
             <MudStack Row="true" Spacing="1" Class="ml-6">
@@ -62,6 +64,8 @@
 @code {
     private User? _user;
     private bool _awardsEnabled;
+
+    private string HomeUrl => _user is null ? "/" : RoleInfo.StartPage(_user.Role);
 
     // /help is static and can't read the chosen user, so the role travels in the query string.
     private string HelpUrl => _user is null ? "/help" : $"/help?role={RoleInfo.Anchor(_user.Role)}#{RoleInfo.Anchor(_user.Role)}";

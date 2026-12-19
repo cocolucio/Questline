@@ -1,10 +1,14 @@
 using Bunit;
+using Microsoft.AspNetCore.Components;
+using Microsoft.AspNetCore.Components.Server.ProtectedBrowserStorage;
+using Microsoft.AspNetCore.DataProtection;
 using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using MudBlazor.Services;
 using Questline.Components.Pages;
 using Questline.Components.Shared;
+using Questline.Domain;
 using Questline.Infrastructure;
 
 namespace Questline.Tests;
@@ -19,7 +23,9 @@ public class HomePageTests : BunitContext
         JSInterop.Mode = JSRuntimeMode.Loose;
         Services.AddMudServices();
         Services.AddDbContextFactory<QuestlineDbContext>(o => o.UseSqlite($"Data Source={_dbPath}"));
-        Services.AddSingleton(new CurrentUserService(null!, null!, null!));
+        // A real (ephemeral) storage so picking a user can save it; JS calls are loose no-ops.
+        Services.AddSingleton(new CurrentUserService(
+            new ProtectedSessionStorage(JSInterop.JSRuntime, new EphemeralDataProtectionProvider()), null!, null!));
 
         using var db = Services.GetRequiredService<IDbContextFactory<QuestlineDbContext>>().CreateDbContext();
         DemoSeeder.EnsureSeeded(db, TimeProvider.System);
@@ -65,5 +71,20 @@ public class HomePageTests : BunitContext
         cut.WaitForAssertion(() => Assert.Contains("Sam Ortiz", cut.Markup));
         Assert.Single(cut.FindAll("[data-testid=demo-banner]"));
         Assert.Contains("Choose another role", cut.Markup);
+    }
+
+    [Theory]
+    [InlineData(UserRole.Newcomer, "/quest")]
+    [InlineData(UserRole.Buddy, "/approvals")]
+    [InlineData(UserRole.Lead, "/projects")]
+    public void Picking_a_user_goes_to_the_roles_start_page(UserRole role, string expected)
+    {
+        var cut = Render<Home>();
+
+        cut.FindAll(".cursor-pointer")[Array.IndexOf(Enum.GetValues<UserRole>(), role)].Click();
+        cut.WaitForAssertion(() => Assert.Contains("Choose another role", cut.Markup));
+        cut.FindAll(".cursor-pointer")[0].Click();
+
+        Assert.EndsWith(expected, Services.GetRequiredService<NavigationManager>().Uri);
     }
 }

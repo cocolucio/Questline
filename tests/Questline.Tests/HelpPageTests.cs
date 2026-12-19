@@ -31,6 +31,14 @@ public class HelpPageTests(QuestlineAppFactory factory) : IClassFixture<Questlin
     }
 
     [Fact]
+    public async Task Logo_links_to_the_picker()
+    {
+        var html = await GetHelpAsync("/help?role=lead");
+
+        Assert.Matches("<a href=\"/\"[^>]*aria-label=\"Questline home\"[^>]*data-testid=\"home-link\"", html);
+    }
+
+    [Fact]
     public async Task Shows_the_numbers_from_the_domain_rules()
     {
         var html = await GetHelpAsync("/help");

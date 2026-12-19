@@ -23,3 +23,10 @@ What: pages marked `[ExcludeFromInteractiveRouting]` (App.razor then renders the
 ## Dockerfile must not publish with --no-restore after a csproj-only restore
 
 What: the Dockerfile's `dotnet publish` runs its own restore after the sources are copied (no `--no-restore`) · Why: the SDK only restores the Microsoft.AspNetCore.App.Internal.Assets pack, which supplies `_framework/blazor.web.js`, when the project has .razor files (RequiresAspNetWebAssets). The restore layer sees only the csproj, so publishing with --no-restore produced an image where blazor.web.js returned 404 and no circuit ever started, while the build and /healthz looked fine · Where: Dockerfile · Learned: check a Blazor container image by loading the page in a browser, not just by the HTTP status
+
+## bUnit tests that pick a user need a real ProtectedSessionStorage
+
+What: to exercise CurrentUserService.SetAsync/ClearAsync in bUnit (e.g. picking a user on Home), construct it with `new ProtectedSessionStorage(JSInterop.JSRuntime, new EphemeralDataProtectionProvider())` and loose JSInterop, and register it in the test constructor · Why: the usual `new CurrentUserService(null!, null!, null!)` throws on SetAsync, and BunitContext refuses new service registrations once any service has been resolved (the constructors resolve the DbContext factory to seed) · Where: tests/Questline.Tests/HomePageTests.cs, src/Questline/Components/Shared/CurrentUserService.cs
+## A confirm-before-off MudSwitch shows "off" after Cancel unless it is rebuilt
+
+What: a MudSwitch with Value + ValueChanged that only asks for confirmation (doesn't save) needs `@key` tied to the confirm flag, e.g. `@key="_confirmDueDatesOff"` · Why: MudBlazor keeps the clicked value internally and ignores the unchanged Value parameter on re-render, so after Cancel the switch looks off while the project is on, and the next "off" click fires no ValueChanged · Where: src/Questline/Components/Pages/ProjectEditor.razor (Due dates switch) · Learned: the Awards switch on the same page uses the pattern without the key and has this bug; a bUnit test that cancels then checks the `checked` attribute catches it

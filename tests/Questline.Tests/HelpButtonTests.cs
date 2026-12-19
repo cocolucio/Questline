@@ -11,7 +11,7 @@ using Questline.Infrastructure;
 
 namespace Questline.Tests;
 
-/// <summary>The header's "?" button in MainLayout, with and without a chosen user.</summary>
+/// <summary>The header's "?" button and logo link in MainLayout, with and without a chosen user.</summary>
 public class HelpButtonTests : BunitContext, IAsyncLifetime
 {
     private readonly ChosenUserService _currentUser = new();
@@ -54,6 +54,35 @@ public class HelpButtonTests : BunitContext, IAsyncLifetime
     {
         _currentUser.User = new User { Name = "Someone", Role = role };
         Assert.Equal(expected, HelpHref());
+    }
+
+    private IRenderedComponent<MainLayout> RenderLayout() =>
+        Render<MainLayout>(p => p.Add(l => l.Body, (RenderFragment)(_ => { })));
+
+    [Fact]
+    public void Logo_links_to_the_picker_without_a_chosen_user()
+    {
+        var logo = RenderLayout().Find("[data-testid=home-link]");
+        Assert.Equal("A", logo.TagName);
+        Assert.Equal("/", logo.GetAttribute("href"));
+        Assert.Equal("Questline home", logo.GetAttribute("aria-label"));
+    }
+
+    [Theory]
+    [InlineData(UserRole.Newcomer, "/quest")]
+    [InlineData(UserRole.Buddy, "/approvals")]
+    [InlineData(UserRole.Lead, "/projects")]
+    public void Logo_links_to_the_chosen_users_start_page_and_keeps_the_user(UserRole role, string expected)
+    {
+        _currentUser.User = new User { Name = "Someone", Role = role };
+        var cut = RenderLayout();
+        var href = cut.Find("[data-testid=home-link]").GetAttribute("href")!;
+        Assert.Equal(expected, href);
+
+        Services.GetRequiredService<NavigationManager>().NavigateTo(href);
+
+        Assert.Equal("Someone", cut.Find("[data-testid=current-user]").TextContent);
+        Assert.Contains(role.ToString(), cut.Find(".mud-chip").TextContent);
     }
 
     private class ChosenUserService() : CurrentUserService(null!, null!, null!)
