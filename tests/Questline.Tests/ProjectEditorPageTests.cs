@@ -29,6 +29,7 @@ public class ProjectEditorPageTests : BunitContext, IAsyncLifetime
         Services.AddScoped<QuizService>();
         Services.AddScoped<ProjectEditorService>();
         Services.AddScoped<EnrollmentService>();
+        Services.AddScoped<AwardService>();
         Services.AddSingleton<CurrentUserService>(new LeadUserService());
 
         using var db = Db();

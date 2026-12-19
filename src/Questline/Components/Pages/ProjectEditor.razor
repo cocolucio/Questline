@@ -3,6 +3,7 @@
 @using Questline.Infrastructure
 @inject ProjectEditorService Editor
 @inject EnrollmentService Enrollments
+@inject AwardService Awards
 
 <PageTitle>@(_project?.Name ?? "Project")</PageTitle>
 
@@ -125,11 +126,63 @@
                 <MudAlert Severity="Severity.Error" Class="mt-2" data-testid="error">@_error</MudAlert>
             }
         </MudPaper>
+
+        @* Templates have no newcomers, so Awards mean nothing there. *@
+        @if (!_project.IsTemplate)
+        {
+            <MudText Typo="Typo.h5" Class="mt-8" GutterBottom="true">Awards</MudText>
+            <MudPaper Class="pa-4 mb-4" Outlined="true" data-testid="awards">
+                <MudStack Row="true" AlignItems="AlignItems.Center" Spacing="2">
+                    <MudSwitch T="bool" Value="_project.AwardsEnabled" ValueChanged="SetAwardsEnabledAsync" Label="Awards on" Color="Color.Primary"
+                               data-testid="awards-enabled" />
+                    <MudSpacer />
+                    <MudButton Href="@($"/requests?project={ProjectId}")" StartIcon="@Icons.Material.Filled.Redeem" data-testid="requests-link">Requests</MudButton>
+                </MudStack>
+                @if (_confirmAwardsOff)
+                {
+                    <MudAlert Severity="Severity.Warning" Class="mt-1" data-testid="confirm-awards-off">
+                        Newcomers won't be able to request awards. Pending requests stay in the queue to be delivered or rejected.
+                        <MudButton Color="Color.Error" Size="Size.Small" data-testid="confirm-awards-off-yes"
+                                   OnClick="() => RunAsync(AwardsErrorId, () => Awards.SetAwardsEnabledAsync(ProjectId, false))">Turn off</MudButton>
+                        <MudButton Size="Size.Small" OnClick="() => _confirmAwardsOff = false">Cancel</MudButton>
+                    </MudAlert>
+                }
+
+                @foreach (var award in _awards.Where(a => a.IsActive))
+                {
+                    @AwardRow(award)
+                }
+                @if (_editingAwardId == 0)
+                {
+                    <div class="mt-3">@AwardForm()</div>
+                }
+                else
+                {
+                    <MudButton Class="mt-2" StartIcon="@Icons.Material.Filled.Add" data-testid="add-award" OnClick="() => StartEditAward(null)">Add award</MudButton>
+                }
+
+                @if (_awards.Any(a => !a.IsActive))
+                {
+                    <MudText Typo="Typo.h6" Class="mt-4">Archived</MudText>
+                    <div data-testid="archived-awards">
+                        @foreach (var award in _awards.Where(a => !a.IsActive))
+                        {
+                            @AwardRow(award)
+                        }
+                    </div>
+                }
+                @if (_errorLevelId == AwardsErrorId)
+                {
+                    <MudAlert Severity="Severity.Error" Class="mt-2" data-testid="error">@_error</MudAlert>
+                }
+            </MudPaper>
+        }
     }
 </RoleGuard>
 
 @code {
     private const int EnrollmentErrorId = -1;
+    private const int AwardsErrorId = -2;
 
     [Parameter] public int ProjectId { get; set; }
 
@@ -138,7 +191,7 @@
     private List<User> _newcomers = [];
     private List<User> _buddies = [];
 
-    /// <summary>Where the last refusal is shown: a level id, or EnrollmentErrorId.</summary>
+    /// <summary>Where the last refusal is shown: a level id, EnrollmentErrorId or AwardsErrorId.</summary>
     private int? _errorLevelId;
     private string? _error;
 
@@ -153,6 +206,11 @@
     private string _newName = "";
     private string _newGitHub = "";
 
+    private List<Award> _awards = [];
+    private bool _confirmAwardsOff;
+    private int? _editingAwardId; // 0 while adding
+    private AwardDraft _awardDraft = new();
+
     protected override Task OnParametersSetAsync() => ReloadAsync();
 
     private async Task ReloadAsync()
@@ -161,6 +219,7 @@
         _enrollments = await Enrollments.ListAsync(ProjectId);
         _newcomers = await Enrollments.UsersAsync(UserRole.Newcomer);
         _buddies = await Enrollments.UsersAsync(UserRole.Buddy);
+        _awards = await Awards.ListAwardsAsync(ProjectId, includeArchived: true);
     }
 
     /// <summary>Runs an edit and reloads; a refused edit shows its message at the given place instead.</summary>
@@ -174,6 +233,8 @@
             _editingMissionId = null;
             _editingLevelId = null;
             _confirmDelete = null;
+            _confirmAwardsOff = false;
+            _editingAwardId = null;
             await ReloadAsync();
         }
         catch (RuleViolationException e)
@@ -212,6 +273,77 @@
         _newcomerId = null;
     });
 
+    /// <summary>Turning Awards off asks first; existing requests are left as they are.</summary>
+    private Task SetAwardsEnabledAsync(bool enabled)
+    {
+        if (enabled) return RunAsync(AwardsErrorId, () => Awards.SetAwardsEnabledAsync(ProjectId, true));
+        _confirmAwardsOff = true;
+        return Task.CompletedTask;
+    }
+
+    private void StartEditAward(Award? award)
+    {
+        _editingAwardId = award?.Id ?? 0;
+        _awardDraft = award is null
+            ? new AwardDraft()
+            : new AwardDraft { Name = award.Name, Description = award.Description, Icon = award.Icon, XpCost = award.XpCost, Stock = award.Stock };
+    }
+
+    private Task SaveAwardAsync() => RunAsync(AwardsErrorId, () => _editingAwardId is > 0 and var id
+        ? Awards.UpdateAwardAsync(id, _awardDraft.Name, _awardDraft.Description, _awardDraft.Icon, _awardDraft.XpCost, _awardDraft.Stock)
+        : Awards.AddAwardAsync(ProjectId, _awardDraft.Name, _awardDraft.Description, _awardDraft.Icon, _awardDraft.XpCost, _awardDraft.Stock));
+
+    private RenderFragment AwardRow(Award award) => __builder =>
+    {
+        <div class="mt-3" data-testid="@($"award-{award.Id}")">
+            @if (_editingAwardId == award.Id)
+            {
+                @AwardForm()
+            }
+            else
+            {
+                <MudStack Row="true" AlignItems="AlignItems.Center" Spacing="1">
+                    <MudText Style="flex:1">
+                        <strong>@award.Icon @award.Name</strong> · @award.XpCost XP · stock: @(award.Stock?.ToString() ?? "unlimited")
+                        @if (!award.IsActive)
+                        {
+                            <MudChip T="string" Size="Size.Small" data-testid="archived">Archived</MudChip>
+                        }
+                    </MudText>
+                    @if (award.IsActive)
+                    {
+                        <MudIconButton Icon="@Icons.Material.Filled.Edit" Size="Size.Small" aria-label="Edit" data-testid="edit-award"
+                                       OnClick="() => StartEditAward(award)" />
+                        <MudIconButton Icon="@Icons.Material.Filled.Archive" Size="Size.Small" aria-label="Archive" data-testid="archive-award"
+                                       OnClick="() => RunAsync(AwardsErrorId, () => Awards.SetAwardActiveAsync(award.Id, false))" />
+                    }
+                    else
+                    {
+                        <MudButton Size="Size.Small" data-testid="restore-award"
+                                   OnClick="() => RunAsync(AwardsErrorId, () => Awards.SetAwardActiveAsync(award.Id, true))">Restore</MudButton>
+                    }
+                </MudStack>
+            }
+        </div>
+    };
+
+    private RenderFragment AwardForm() => __builder =>
+    {
+        <MudStack Spacing="1" data-testid="award-form">
+            <MudStack Row="true" Spacing="2">
+                <MudTextField @bind-Value="_awardDraft.Icon" Label="Icon" Style="max-width:6rem" data-testid="award-icon" />
+                <MudTextField @bind-Value="_awardDraft.Name" Label="Name" data-testid="award-name" />
+                <MudNumericField @bind-Value="_awardDraft.XpCost" Label="XP cost" Style="max-width:8rem" data-testid="award-cost" />
+                <MudNumericField @bind-Value="_awardDraft.Stock" Label="Stock" Placeholder="Unlimited" Style="max-width:8rem" data-testid="award-stock" />
+            </MudStack>
+            <MudTextField @bind-Value="_awardDraft.Description" Label="Description" Lines="2" data-testid="award-description" />
+            <MudStack Row="true" Spacing="1">
+                <MudButton Variant="Variant.Filled" Color="Color.Primary" OnClick="SaveAwardAsync" data-testid="save-award">Save award</MudButton>
+                <MudButton OnClick="() => _editingAwardId = null">Cancel</MudButton>
+            </MudStack>
+        </MudStack>
+    };
+
     private RenderFragment MissionForm(Level level) => __builder =>
     {
         <MudStack Spacing="1" data-testid="mission-form">
@@ -240,6 +372,15 @@
         ValidationType.AutoCommit => "Auto: commit",
         _ => "Auto: pull request",
     };
+
+    private class AwardDraft
+    {
+        public string Name { get; set; } = "";
+        public string Description { get; set; } = "";
+        public string Icon { get; set; } = "🎁";
+        public int XpCost { get; set; } = 100;
+        public int? Stock { get; set; }
+    }
 
     private class MissionDraft
     {
